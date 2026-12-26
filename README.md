@@ -4,13 +4,15 @@
 
 `image_drawing` overlays inference results on images through one interface: points, line segments, polylines, boxes,
 text labels on plates, polygons, binary masks and whole-image blends, each batched with a typed style and optional
-per-item colors, radii or thicknesses. Two backends draw with the same geometry, so switching between them changes
+per-item colors, radii, thicknesses or opacities. Boxes are full outlines or corner brackets. Two backends draw with the same geometry, so switching between them changes
 only anti-aliasing details; labels, boxes and masks come out identical. Drawing cost follows the drawn area, not the
 image size: translucent calls and layers copy and mix only the pixel blocks their shapes touch.
 
 Box labels pick one of several positions around their box (above, inside, below; left or right) so that they stay
 inside the image and clear of each other and of labels drawn earlier, in priority order (`LabelOverlapAvoidance`:
-`NONE`, `GREEDY` or `ITERATED`), and can choose dark or light text per plate by WCAG contrast.
+`NONE`, `GREEDY` or `ITERATED`), and can choose dark or light text per plate by WCAG contrast. Labels of one call
+may have their own text size and plate padding each; they share one font, resized and cached per size, and are placed
+together in one priority order.
 
 | Backend | Anti-aliasing | Strength |
 | --- | --- | --- |
@@ -35,12 +37,30 @@ import numpy as np
 from color import ReadableTextColor
 from color.container import Hex
 
-from image_drawing import BoxStyle, Canvas, ChannelOrder, LabelStyle, LineStyle, OpenCVDrawer, PointStyle
+from image_drawing import (
+    BoxStyle,
+    Canvas,
+    ChannelOrder,
+    LabelStyle,
+    LineStyle,
+    OpenCVDrawer,
+    PointStyle,
+    StrokeAlignment,
+)
 
 canvas = Canvas.open(frame, channel_order=ChannelOrder.BGR, drawer=OpenCVDrawer())
-canvas.draw_boxes(boxes_xyxy, BoxStyle(thickness=2, fill_opacity=0.15), colors=class_colors)
+box_style = BoxStyle(alignment=StrokeAlignment.OUTSIDE, fill_opacity=0.15)
+canvas.draw_boxes(boxes_xyxy, box_style, colors=class_colors, thicknesses=line_widths, opacities=scores)
 labels = LabelStyle(contrast_text_color=ReadableTextColor())
-canvas.draw_box_labels(texts, boxes_xyxy, labels, plate_colors=class_colors, priorities=scores)
+canvas.draw_box_labels(
+    texts,
+    box_style.outer_bounds(boxes_xyxy, thicknesses=line_widths),  # plates flush with the outlines
+    labels,
+    plate_colors=class_colors,
+    priorities=scores,
+    text_sizes=font_sizes,  # one size per label, placed in one pass
+    paddings=np.stack([font_sizes * 2 // 5, font_sizes // 5], axis=1),
+)
 with canvas.layer(opacity=0.8) as skeleton:
     skeleton.draw_segments(keypoints[edges[:, 0]], keypoints[edges[:, 1]], LineStyle(thickness=3), colors=side_colors)
     skeleton.draw_points(keypoints, PointStyle(radius=4, border_color=Hex(value="#ffffff"), border_thickness=1))

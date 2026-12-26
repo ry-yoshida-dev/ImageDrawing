@@ -121,9 +121,11 @@ class CoordinateInput:
         return radii
 
     @staticmethod
-    def thicknesses(values: npt.ArrayLike | None, default: int, count: int) -> Int64Array:
+    def thicknesses(
+        values: npt.ArrayLike | None, default: int, count: int, *, is_zero_allowed: bool = False
+    ) -> Int64Array:
         """
-        One positive integer thickness per item.
+        One positive integer thickness per item, or non-negative where zero means not drawn.
 
         Parameters
         ----------
@@ -133,6 +135,8 @@ class CoordinateInput:
             Thickness used when ``values`` is None.
         count : int
             Number of items, N.
+        is_zero_allowed : bool, optional
+            Whether a thickness may be 0.
 
         Returns
         -------
@@ -144,7 +148,7 @@ class CoordinateInput:
         TypeError
             If the values are not integers.
         ValueError
-            If the shape is not (N,) or a thickness is not positive.
+            If the shape is not (N,) or a thickness is not positive, or negative when zero is allowed.
         """
         if values is None:
             return np.full(count, default, dtype=np.int64)
@@ -154,6 +158,39 @@ class CoordinateInput:
         if count > 0 and not np.issubdtype(array.dtype, np.integer):
             raise TypeError(f"thicknesses must be integers. got {array.dtype}")
         thicknesses: Int64Array = array.astype(np.int64)
-        if bool((thicknesses < 1).any()):
-            raise ValueError("thicknesses must be positive.")
+        if bool((thicknesses < (0 if is_zero_allowed else 1)).any()):
+            raise ValueError(
+                "thicknesses must not be negative." if is_zero_allowed else "thicknesses must be positive."
+            )
         return thicknesses
+
+    @staticmethod
+    def opacities(values: npt.ArrayLike | None, count: int) -> Float64Array:
+        """
+        One opacity weight per item.
+
+        Parameters
+        ----------
+        values : numpy.typing.ArrayLike | None
+            Weights in ``[0, 1]``, shape (N,), or None to give every item 1.
+        count : int
+            Number of items, N.
+
+        Returns
+        -------
+        Float64Array
+            The weights, shape (N,).
+
+        Raises
+        ------
+        ValueError
+            If the shape is not (N,) or a weight is outside ``[0, 1]``.
+        """
+        if values is None:
+            return np.ones(count, dtype=np.float64)
+        weights: Float64Array = np.asarray(values, dtype=np.float64)
+        if weights.shape != (count,):
+            raise ValueError(f"opacities must have shape ({count},). got {weights.shape}")
+        if not bool(((weights >= 0.0) & (weights <= 1.0)).all()):
+            raise ValueError("opacities must be in [0, 1].")
+        return weights

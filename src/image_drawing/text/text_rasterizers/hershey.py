@@ -52,6 +52,26 @@ class HersheyTextRasterizer(TextRasterizer):
         if self.thickness < 1:
             raise ValueError(f"thickness must be positive. got {self.thickness}")
 
+    @property
+    @override
+    def nominal_size(self) -> int:
+        """
+        The height in pixels of capital letters.
+        """
+        return self.height
+
+    @override
+    def _resized(self, size: int) -> "HersheyTextRasterizer":
+        # The fallback keeps its size relative to the Hershey text, so mixed-script labels stay balanced.
+        fallback: TextRasterizer | None = (
+            None
+            if self.non_ascii_fallback is None
+            else self.non_ascii_fallback.resized(
+                max(round(self.non_ascii_fallback.nominal_size * size / self.height), 1)
+            )
+        )
+        return HersheyTextRasterizer(height=size, face=self.face, thickness=self.thickness, non_ascii_fallback=fallback)
+
     @cached_property
     def font_scale(self) -> float:
         """

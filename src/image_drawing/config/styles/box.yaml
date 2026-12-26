@@ -2,6 +2,8 @@ color:
   value: '#00ff00'
 thickness: 2
 alignment: center
+shape: rectangle
+corner_length: 0.25
 opacity: 1.0
 fill_opacity: 0.0
 is_filled_with_outline_color: true

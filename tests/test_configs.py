@@ -11,6 +11,7 @@ from omegaconf import DictConfig, OmegaConf
 
 from image_drawing import (
     BoxLabelPlacement,
+    BoxShape,
     BoxStyle,
     DrawerConfig,
     FreeTypeTextRasterizer,
@@ -42,7 +43,9 @@ drawing:
     opencv: {line_type: eight_connected, block_size: 16}
   points: {color: {value: '#FF0000'}, radius: 4.5, border_color: {value: '#ffffff'}, border_thickness: 1}
   lines: {thickness: 3, opacity: 0.8}
-  boxes: {alignment: inside, fill_opacity: 0.2, is_filled_with_outline_color: false, fill_color: {value: '#0000ff'}}
+  boxes:
+    {alignment: inside, shape: corners, corner_length: 0.1, fill_opacity: 0.2, is_filled_with_outline_color: false,
+    fill_color: {value: '#0000ff'}}
   polygons: {thickness: 0}
   masks: {color: {value: '#00ffff'}, outline_thickness: 1}
   labels:
@@ -97,6 +100,7 @@ def test_styles_build_from_a_hydra_yaml_section() -> None:
     assert (lines.thickness, lines.opacity) == (3, 0.8)
     boxes = handler.build_dataclass(BoxStyle, "drawing.boxes")
     assert boxes.alignment is StrokeAlignment.INSIDE and not boxes.is_filled_with_outline_color
+    assert (boxes.shape, boxes.corner_length) == (BoxShape.CORNERS, 0.1)
     assert boxes.fill_color == Hex(value="#0000ff")
     assert handler.build_dataclass(PolygonStyle, "drawing.polygons").thickness == 0
     masks = handler.build_dataclass(MaskStyle, "drawing.masks")

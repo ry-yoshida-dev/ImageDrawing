@@ -50,6 +50,18 @@ class FreeTypeTextRasterizer(TextRasterizer):
         if self.font_path is not None and not self.font_path.is_file():
             raise FileNotFoundError(f"font file not found: {self.font_path}")
 
+    @property
+    @override
+    def nominal_size(self) -> int:
+        """
+        The font size (em height) in pixels.
+        """
+        return self.size
+
+    @override
+    def _resized(self, size: int) -> "FreeTypeTextRasterizer":
+        return FreeTypeTextRasterizer(size=size, font_path=self.font_path, font_index=self.font_index)
+
     @cached_property
     def font(self) -> ImageFont.FreeTypeFont:
         """

@@ -30,7 +30,9 @@ def test_pixel_transform_keeps_pixel_centers() -> None:
 
 
 def test_box_outline_bands_cover_ring_without_overlap() -> None:
-    rectangles, indices = BoxOutline.bands(np.array([[10, 10, 20, 15]], dtype=np.int64), 2, StrokeAlignment.INSIDE)
+    rectangles, indices = BoxOutline.bands(
+        np.array([[10, 10, 20, 15]], dtype=np.int64), np.array([2], dtype=np.int64), StrokeAlignment.INSIDE
+    )
     assert indices.tolist() == [0, 0, 0, 0]
     covered = np.zeros((30, 30), dtype=np.int64)
     for x0, y0, x1, y1 in rectangles.tolist():
@@ -38,7 +40,7 @@ def test_box_outline_bands_cover_ring_without_overlap() -> None:
     assert int(covered.max()) == 1
     assert int(covered.sum()) == 11 * 6 - 7 * 2
     with pytest.raises(ValueError, match="thickness"):
-        BoxOutline.bands(np.zeros((1, 4), dtype=np.int64), 0, StrokeAlignment.CENTER)
+        BoxOutline.bands(np.zeros((1, 4), dtype=np.int64), np.array([0], dtype=np.int64), StrokeAlignment.CENTER)
 
 
 def test_alpha_compositor_clips_masks_at_borders() -> None:

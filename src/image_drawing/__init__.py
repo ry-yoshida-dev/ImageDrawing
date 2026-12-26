@@ -6,6 +6,7 @@ from .images import ChannelOrder
 from .layout import BoxAnchor, LabelLayout
 from .styles import (
     BoxLabelPlacement,
+    BoxShape,
     BoxStyle,
     HorizontalAlignment,
     LabelOverlapAvoidance,
@@ -37,6 +38,7 @@ from .types import Colors
 __all__ = [
     "BoxAnchor",
     "BoxLabelPlacement",
+    "BoxShape",
     "BoxStyle",
     "Canvas",
     "ChannelOrder",

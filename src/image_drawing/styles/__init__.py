@@ -1,4 +1,5 @@
 from .box_label_placement import BoxLabelPlacement
+from .box_shape import BoxShape
 from .box_style import BoxStyle
 from .horizontal_alignment import HorizontalAlignment
 from .label_overlap_avoidance import LabelOverlapAvoidance
@@ -18,6 +19,7 @@ from .vertical_alignment import VerticalAlignment
 
 __all__ = [
     "BoxLabelPlacement",
+    "BoxShape",
     "BoxStyle",
     "HorizontalAlignment",
     "LabelOverlapAvoidance",

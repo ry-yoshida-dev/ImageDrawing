@@ -11,7 +11,8 @@ or Hydra sections directly; `LabelStyle` builds through `LabelStyleConfig`.
 | --------- | ----------- |
 | [point_style.py](./point_style.py) | `PointStyle`: filled or outlined markers with an optional border. |
 | [line_style.py](./line_style.py) | `LineStyle`: segments and polylines. |
-| [box_style.py](./box_style.py) | `BoxStyle`: box outlines and translucent fills. |
+| [box_shape.py](./box_shape.py) | `BoxShape`: full outline or corner brackets. |
+| [box_style.py](./box_style.py) | `BoxStyle`: box outlines or corner brackets, translucent fills, and the outer bounds of the outlines. |
 | [polygon_style.py](./polygon_style.py) | `PolygonStyle`: polygon outlines and translucent fills. |
 | [mask_style.py](./mask_style.py) | `MaskStyle`: mask tints and outlines. |
 | [label_style.py](./label_style.py) | `LabelStyle`: rasterizer, text and plate styles, placements and contrast text color of labels. |
@@ -25,5 +26,5 @@ or Hydra sections directly; `LabelStyle` builds through `LabelStyleConfig`.
 | [label_overlap_avoidance.py](./label_overlap_avoidance.py) | `LabelOverlapAvoidance`: no avoidance, greedy, or greedy with improvement passes. |
 | [horizontal_alignment.py](./horizontal_alignment.py) | `HorizontalAlignment`: part of a plate placed at its anchor horizontally. |
 | [vertical_alignment.py](./vertical_alignment.py) | `VerticalAlignment`: part of a plate placed at its anchor vertically. |
-| [stroke_alignment.py](./stroke_alignment.py) | `StrokeAlignment`: side of a box edge its outline is drawn on. |
+| [stroke_alignment.py](./stroke_alignment.py) | `StrokeAlignment`: side of a box edge its outline is drawn on, and how far each thickness reaches outward. |
 | [default_colors.py](./default_colors.py) | Default style colors. |

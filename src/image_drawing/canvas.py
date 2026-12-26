@@ -357,12 +357,19 @@ class Canvas[ImageT]:
         style: BoxStyle = BoxStyle(),
         *,
         colors: Colors | None = None,
+        thicknesses: npt.ArrayLike | None = None,
+        opacities: npt.ArrayLike | None = None,
     ) -> Self:
         """
-        Draw axis-aligned boxes with an optional translucent fill.
+        Draw axis-aligned boxes, full outlines or corner brackets, with an optional translucent fill.
 
         Box edges are rounded to the nearest pixel and both are inclusive: the box (2, 3, 5, 7) spans columns 2 to 5
-        and rows 3 to 7. Boxes look identical in every backend.
+        and rows 3 to 7. Boxes look identical in every backend. :meth:`BoxStyle.outer_bounds` gives the bounds of
+        the drawn outlines, for :meth:`draw_box_labels`.
+
+        Boxes of equal opacity form one layer as in every call; with per-item ``opacities``, each run of consecutive
+        boxes of equal opacity is one layer, fill under outline, drawn in item order, so later boxes still cover
+        earlier ones.
 
         Parameters
         ----------
@@ -373,6 +380,12 @@ class Canvas[ImageT]:
             Box appearance.
         colors : Colors | None, optional
             Color of each box, overriding ``style.color``.
+        thicknesses : numpy.typing.ArrayLike | None, optional
+            Integer outline width of each box in pixels, shape (N,), overriding ``style.thickness``; 0 draws no
+            outline around that box.
+        opacities : numpy.typing.ArrayLike | None, optional
+            Weight of each box in ``[0, 1]``, shape (N,), multiplying ``style.opacity`` and ``style.fill_opacity``,
+            such as detection confidences.
 
         Returns
         -------
@@ -382,28 +395,60 @@ class Canvas[ImageT]:
         Raises
         ------
         TypeError
-            If ``colors`` is an array whose dtype is not ``uint8``.
+            If ``colors`` is an array whose dtype is not ``uint8`` or ``thicknesses`` are not integers.
         ValueError
-            If the shape is wrong, a coordinate is infinite or a box has a minimum above its maximum.
+            If a shape is wrong, a coordinate is infinite, a box has a minimum above its maximum, a thickness is not
+            negative or an opacity is outside ``[0, 1]``.
         """
         values: Float64Array = CoordinateInput.rows(boxes, 4, "boxes")
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, len(values), self._channel_order)
+        count: int = len(values)
+        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
+        item_thicknesses: Int64Array = CoordinateInput.thicknesses(
+            thicknesses, style.thickness, count, is_zero_allowed=True
+        )
+        item_opacities: Float64Array = CoordinateInput.opacities(opacities, count)
         is_kept: BoolArray = CoordinateInput.is_complete(values)
         values, item_colors = values[is_kept], item_colors[is_kept]
+        item_thicknesses, item_opacities = item_thicknesses[is_kept], item_opacities[is_kept]
         if bool((values[:, 2] < values[:, 0]).any()) or bool((values[:, 3] < values[:, 1]).any()):
             raise ValueError("every box must have x_min <= x_max and y_min <= y_max.")
         pixels: Int64Array = PixelGrid.round(values)
-        if style.fill_opacity > 0.0:
-            fill_colors: UInt8Array = (
-                item_colors
-                if style.is_filled_with_outline_color
-                else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(pixels), 1))
-            )
-            self._draw([RectanglePrimitive(rectangles=pixels, colors=fill_colors)], style.fill_opacity)
-        if style.thickness > 0:
-            bands, box_indices = BoxOutline.bands(pixels, style.thickness, style.alignment)
-            self._draw([RectanglePrimitive(rectangles=bands, colors=item_colors[box_indices])], style.opacity)
+        fill_colors: UInt8Array = (
+            item_colors
+            if style.is_filled_with_outline_color
+            else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(pixels), 1))
+        )
+        for run in self._runs(item_opacities):
+            weight: float = float(item_opacities[run.start])
+            if style.fill_opacity * weight > 0.0:
+                self._draw(
+                    [RectanglePrimitive(rectangles=pixels[run], colors=fill_colors[run])], style.fill_opacity * weight
+                )
+            is_outlined: BoolArray = item_thicknesses[run] > 0
+            if style.opacity * weight > 0.0 and bool(is_outlined.any()):
+                bands, box_indices = BoxOutline.bands(
+                    pixels[run][is_outlined],
+                    item_thicknesses[run][is_outlined],
+                    style.alignment,
+                    style.shape,
+                    style.corner_length,
+                )
+                outlined_colors: UInt8Array = item_colors[run][is_outlined]
+                self._draw(
+                    [RectanglePrimitive(rectangles=bands, colors=outlined_colors[box_indices])], style.opacity * weight
+                )
         return self
+
+    @staticmethod
+    def _runs(keys: Float64Array) -> list[slice]:
+        """
+        Slices of consecutive items with equal keys, covering every item in order.
+        """
+        if len(keys) == 0:
+            return []
+        starts: list[int] = [0, *(np.flatnonzero(keys[1:] != keys[:-1]) + 1).tolist()]
+        stops: list[int] = [*starts[1:], len(keys)]
+        return [slice(start, stop) for start, stop in zip(starts, stops, strict=True)]
 
     def draw_polygons(
         self,
@@ -538,6 +583,8 @@ class Canvas[ImageT]:
         plate_colors: Colors | None = None,
         text_colors: Colors | None = None,
         priorities: npt.ArrayLike | None = None,
+        text_sizes: npt.ArrayLike | None = None,
+        paddings: npt.ArrayLike | None = None,
     ) -> Self:
         """
         Draw single-line text labels on background plates placed around anchor points.
@@ -562,6 +609,13 @@ class Canvas[ImageT]:
         priorities : numpy.typing.ArrayLike | None, optional
             Priority of each label when avoiding overlaps, shape (N,), such as scores; higher ones are placed
             first, ties in input order. None places labels in input order.
+        text_sizes : numpy.typing.ArrayLike | None, optional
+            Positive integer text size of each label in pixels, shape (N,), measured as ``style.rasterizer``'s
+            ``nominal_size``; each label is rasterized with ``style.rasterizer.resized(size)``, which keeps one
+            rasterizer per size loaded. None uses ``style.rasterizer`` for every label.
+        paddings : numpy.typing.ArrayLike | None, optional
+            Non-negative integer (horizontal, vertical) plate padding of each label in pixels, shape (N, 2),
+            overriding ``style.plate``'s paddings, such as paddings that scale with ``text_sizes``.
 
         Returns
         -------
@@ -571,24 +625,26 @@ class Canvas[ImageT]:
         Raises
         ------
         TypeError
-            If a color array's dtype is not ``uint8``.
+            If a color array's dtype is not ``uint8``, or text sizes or paddings are not integers.
         ValueError
-            If the counts differ, a shape is wrong, a coordinate is infinite, a priority is not finite, or the
-            rasterizer rejects a text.
+            If the counts differ, a shape is wrong, a coordinate is infinite, a priority is not finite, a text size
+            is not positive, a padding is negative, or the rasterizer rejects a text.
         """
         points: Float64Array = CoordinateInput.points(anchors, "anchors")
         if len(points) != len(texts):
             raise ValueError(f"texts and anchors must have the same length. got {len(texts)}, {len(points)}")
         item_priorities: Float64Array | None = self._label_priorities(priorities, len(texts))
         item_plate_colors, item_text_colors = self._label_colors(style, plate_colors, text_colors, len(texts))
-        indices: list[int] = self._label_indices(texts, CoordinateInput.is_complete(points))
+        item_paddings: Int64Array = self._label_paddings(paddings, style, len(texts))
+        bitmaps_of: dict[int, TextBitmap] = self._label_bitmaps(
+            texts, style, text_sizes, self._label_indices(texts, CoordinateInput.is_complete(points))
+        )
+        indices: list[int] = list(bitmaps_of)
         if not indices:
             return self
-        bitmaps: list[TextBitmap] = [
-            style.rasterizer.rasterize(texts[index], style.text.outline_width) for index in indices
-        ]
+        bitmaps: list[TextBitmap] = list(bitmaps_of.values())
         plates: Int64Array = LabelLayout.plates(
-            self._plate_sizes(bitmaps, style),
+            self._plate_sizes(bitmaps, item_paddings[indices]),
             points[indices],
             style.placement,
             self.width,
@@ -596,7 +652,9 @@ class Canvas[ImageT]:
             priorities=None if item_priorities is None else item_priorities[indices],
             obstacles=self.label_plates,
         )
-        self._paint_labels(bitmaps, plates, style, item_plate_colors[indices], item_text_colors[indices])
+        self._paint_labels(
+            bitmaps, plates, style, item_paddings[indices], item_plate_colors[indices], item_text_colors[indices]
+        )
         return self
 
     def draw_box_labels(
@@ -608,6 +666,8 @@ class Canvas[ImageT]:
         plate_colors: Colors | None = None,
         text_colors: Colors | None = None,
         priorities: npt.ArrayLike | None = None,
+        text_sizes: npt.ArrayLike | None = None,
+        paddings: npt.ArrayLike | None = None,
     ) -> Self:
         """
         Draw single-line text labels on background plates placed around boxes, clear of each other.
@@ -631,7 +691,15 @@ class Canvas[ImageT]:
             Text color of each label, overriding ``style.text.color`` and ``style.contrast_text_color``.
         priorities : numpy.typing.ArrayLike | None, optional
             Priority of each label, shape (N,), such as scores or box areas; higher ones are placed first and so
-            get the better positions, ties in input order. None places labels in input order.
+            get the better positions, ties in input order. None places labels in input order. Labels of every size
+            are placed together in this one order.
+        text_sizes : numpy.typing.ArrayLike | None, optional
+            Positive integer text size of each label in pixels, shape (N,), measured as ``style.rasterizer``'s
+            ``nominal_size``; each label is rasterized with ``style.rasterizer.resized(size)``, which keeps one
+            rasterizer per size loaded. None uses ``style.rasterizer`` for every label.
+        paddings : numpy.typing.ArrayLike | None, optional
+            Non-negative integer (horizontal, vertical) plate padding of each label in pixels, shape (N, 2),
+            overriding ``style.plate``'s paddings, such as paddings that scale with ``text_sizes``.
 
         Returns
         -------
@@ -641,10 +709,11 @@ class Canvas[ImageT]:
         Raises
         ------
         TypeError
-            If a color array's dtype is not ``uint8``.
+            If a color array's dtype is not ``uint8``, or text sizes or paddings are not integers.
         ValueError
             If the counts differ, a shape is wrong, a coordinate is infinite, a box has a minimum above its
-            maximum, a priority is not finite, or the rasterizer rejects a text.
+            maximum, a priority is not finite, a text size is not positive, a padding is negative, or the
+            rasterizer rejects a text.
         """
         values: Float64Array = CoordinateInput.rows(boxes, 4, "boxes")
         if len(values) != len(texts):
@@ -655,14 +724,16 @@ class Canvas[ImageT]:
         complete: Float64Array = values[is_complete]
         if bool((complete[:, 2] < complete[:, 0]).any()) or bool((complete[:, 3] < complete[:, 1]).any()):
             raise ValueError("every box must have x_min <= x_max and y_min <= y_max.")
-        indices: list[int] = self._label_indices(texts, is_complete)
+        item_paddings: Int64Array = self._label_paddings(paddings, style, len(texts))
+        bitmaps_of: dict[int, TextBitmap] = self._label_bitmaps(
+            texts, style, text_sizes, self._label_indices(texts, is_complete)
+        )
+        indices: list[int] = list(bitmaps_of)
         if not indices:
             return self
-        bitmaps: list[TextBitmap] = [
-            style.rasterizer.rasterize(texts[index], style.text.outline_width) for index in indices
-        ]
+        bitmaps: list[TextBitmap] = list(bitmaps_of.values())
         plates: Int64Array = LabelLayout.box_plates(
-            self._plate_sizes(bitmaps, style),
+            self._plate_sizes(bitmaps, item_paddings[indices]),
             values[indices],
             style.box_placement,
             self.width,
@@ -670,7 +741,9 @@ class Canvas[ImageT]:
             priorities=None if item_priorities is None else item_priorities[indices],
             obstacles=self.label_plates,
         )
-        self._paint_labels(bitmaps, plates, style, item_plate_colors[indices], item_text_colors[indices])
+        self._paint_labels(
+            bitmaps, plates, style, item_paddings[indices], item_plate_colors[indices], item_text_colors[indices]
+        )
         return self
 
     @staticmethod
@@ -689,10 +762,49 @@ class Canvas[ImageT]:
         return values
 
     @staticmethod
-    def _plate_sizes(bitmaps: list[TextBitmap], style: LabelStyle) -> Int64Array:
-        padding: Int64Array = np.array([style.plate.horizontal_padding, style.plate.vertical_padding], dtype=np.int64)
+    def _label_bitmaps(
+        texts: Sequence[str], style: LabelStyle, text_sizes: npt.ArrayLike | None, indices: list[int]
+    ) -> dict[int, TextBitmap]:
+        """
+        Text of each drawn label rasterized at its size, keyed by label index in drawing order.
+        """
+        count: int = len(texts)
+        if text_sizes is None:
+            return {index: style.rasterizer.rasterize(texts[index], style.text.outline_width) for index in indices}
+        array: npt.NDArray[np.generic] = np.asarray(text_sizes)
+        if array.shape != (count,):
+            raise ValueError(f"text_sizes must have shape ({count},). got {array.shape}")
+        if count > 0 and not np.issubdtype(array.dtype, np.integer):
+            raise TypeError(f"text_sizes must be integers. got {array.dtype}")
+        sizes: list[int] = array.astype(np.int64).tolist()
+        if any(size < 1 for size in sizes):
+            raise ValueError("text_sizes must be positive.")
+        return {
+            index: style.rasterizer.resized(sizes[index]).rasterize(texts[index], style.text.outline_width)
+            for index in indices
+        }
+
+    @staticmethod
+    def _label_paddings(paddings: npt.ArrayLike | None, style: LabelStyle, count: int) -> Int64Array:
+        if paddings is None:
+            default: Int64Array = np.array(
+                [style.plate.horizontal_padding, style.plate.vertical_padding], dtype=np.int64
+            )
+            return np.tile(default, (count, 1))
+        array: npt.NDArray[np.generic] = np.asarray(paddings)
+        if array.shape != (count, 2):
+            raise ValueError(f"paddings must have shape ({count}, 2). got {array.shape}")
+        if count > 0 and not np.issubdtype(array.dtype, np.integer):
+            raise TypeError(f"paddings must be integers. got {array.dtype}")
+        values: Int64Array = array.astype(np.int64)
+        if bool((values < 0).any()):
+            raise ValueError("paddings must not be negative.")
+        return values
+
+    @staticmethod
+    def _plate_sizes(bitmaps: list[TextBitmap], paddings: Int64Array) -> Int64Array:
         sizes: Int64Array = np.array([[bitmap.width, bitmap.height] for bitmap in bitmaps], dtype=np.int64)
-        return (sizes + 2 * padding).astype(np.int64)
+        return (sizes + 2 * paddings).astype(np.int64)
 
     def _label_colors(
         self, style: LabelStyle, plate_colors: Colors | None, text_colors: Colors | None, count: int
@@ -712,6 +824,7 @@ class Canvas[ImageT]:
         bitmaps: list[TextBitmap],
         plates: Int64Array,
         style: LabelStyle,
+        paddings: Int64Array,
         plate_colors: UInt8Array,
         text_colors: UInt8Array,
     ) -> None:
@@ -721,8 +834,7 @@ class Canvas[ImageT]:
         outline_color: UInt8Array = ColorInput.single(style.text.outline_color, self._channel_order)
         if style.plate.opacity > 0.0:
             self._draw([RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate.opacity)
-        padding: Int64Array = np.array([style.plate.horizontal_padding, style.plate.vertical_padding], dtype=np.int64)
-        origins: Int64Array = (plates[:, :2] + padding).astype(np.int64)
+        origins: Int64Array = (plates[:, :2] + paddings).astype(np.int64)
         if self._layer_buffer is not None:
             extents: Int64Array = np.array([[bitmap.width, bitmap.height] for bitmap in bitmaps], dtype=np.int64)
             self._layer_buffer.prepare_regions(np.concatenate([origins, origins + extents], axis=1))

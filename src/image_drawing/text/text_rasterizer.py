@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
+from functools import lru_cache
 
 from .text_bitmap import TextBitmap
 
@@ -6,7 +9,60 @@ from .text_bitmap import TextBitmap
 class TextRasterizer(ABC):
     """
     Turns one line of text into coverage masks that any backend composites the same way.
+
+    A rasterizer is a font at one size; :meth:`resized` gives the same font at other sizes, so labels of mixed sizes
+    share one font specification.
     """
+
+    @property
+    @abstractmethod
+    def nominal_size(self) -> int:
+        """
+        Size of the text in pixels as :meth:`resized` takes it, such as the em height of a FreeType font.
+        """
+
+    # Rasterizers are immutable and hashable, and keeping the resized ones with their fonts loaded is the point.
+    @lru_cache(maxsize=256)
+    def resized(self, size: int) -> TextRasterizer:
+        """
+        Return the same font at another size, created once per rasterizer and size and reused, fonts included.
+
+        Parameters
+        ----------
+        size : int
+            Positive size in pixels, measured as :attr:`nominal_size`.
+
+        Returns
+        -------
+        TextRasterizer
+            This rasterizer when ``size`` is its own, otherwise one of the same kind and settings at ``size``.
+
+        Raises
+        ------
+        ValueError
+            If ``size`` is not positive.
+        """
+        if size < 1:
+            raise ValueError(f"size must be positive. got {size}")
+        if size == self.nominal_size:
+            return self
+        return self._resized(size)
+
+    @abstractmethod
+    def _resized(self, size: int) -> TextRasterizer:
+        """
+        Create the same font at another validated size.
+
+        Parameters
+        ----------
+        size : int
+            Positive size in pixels, different from :attr:`nominal_size`.
+
+        Returns
+        -------
+        TextRasterizer
+            The rasterizer at ``size``.
+        """
 
     def rasterize(self, text: str, outline_width: int = 0) -> TextBitmap:
         """
