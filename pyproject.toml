@@ -23,8 +23,8 @@ dependencies = [
     "pillow>=10.1",
     # The same OpenCV distribution as the sibling packages, so that both never install two conflicting cv2 builds.
     "opencv-contrib-python>=4.9",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
-    "color @ git+https://github.com/ry-yoshida-dev/Color.git@106e2d303b134dba4ae257640583f817944513db",
+    "array-type>=0.1.0",
+    "color>=0.1.1",
 ]
 
 [project.urls]
@@ -34,8 +34,8 @@ Homepage = "https://github.com/ry-yoshida-dev/ImageDrawing"
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
-    "dataclass-initializer @ git+https://github.com/ry-yoshida-dev/DataclassInitializer.git",
-    "dictconfig-handler @ git+https://github.com/ry-yoshida-dev/DictConfigHandler.git",
+    "dataclass-initializer>=0.2.0",
+    "dictconfig-handler>=0.2.0",
     "omegaconf>=2.3",
     "mypy>=1.13",
     "basedpyright>=1.20",
@@ -80,3 +80,15 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = {array-type = false, color = false, dataclass-initializer = false, dictconfig-handler = false}
+
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+explicit = true
+
+[tool.uv.sources]
+array-type = {index = "ry-yoshida-dev"}
+color = {index = "ry-yoshida-dev"}
+dataclass-initializer = {index = "ry-yoshida-dev"}
+dictconfig-handler = {index = "ry-yoshida-dev"}
