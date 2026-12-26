@@ -61,6 +61,7 @@ drawing:
     rasterizer: {size: 20, font_path: /fonts/NotoSansCJK-Bold.ttc}
     plate: {opacity: 0.85}
     is_text_color_by_contrast: true
+    contrast_text_color: {dark: {value: '#101010'}, minimum_light_contrast: 4.5}
     box_placement:
       avoidance: iterated
       # A rank per position, the lowest preferred; null rules a position out, unlisted ones keep their defaults.

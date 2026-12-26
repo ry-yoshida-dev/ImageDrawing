@@ -24,7 +24,7 @@ dependencies = [
     # The same OpenCV distribution as the sibling packages, so that both never install two conflicting cv2 builds.
     "opencv-contrib-python>=4.9",
     "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
-    "color @ git+https://github.com/ry-yoshida-dev/Color.git",
+    "color @ git+https://github.com/ry-yoshida-dev/Color.git@adcc8902c349c878b58454e01c9db103e4a2fe98",
 ]
 
 [project.urls]
@@ -80,5 +80,3 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
-
-# Temporary: the label and palette APIs need the unreleased Color; switch back once Color is pushed.

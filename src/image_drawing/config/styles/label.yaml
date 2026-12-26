@@ -45,6 +45,8 @@ box_placement:
   is_clamped: true
 is_text_color_by_contrast: false
 contrast_text_color:
-  dark: '#141418'
-  light: '#ffffff'
+  dark:
+    value: '#141418'
+  light:
+    value: '#ffffff'
   minimum_light_contrast: 3.0

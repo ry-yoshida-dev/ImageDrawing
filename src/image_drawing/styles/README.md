@@ -15,7 +15,7 @@ or Hydra sections directly; `LabelStyle` builds through `LabelStyleConfig`.
 | [polygon_style.py](./polygon_style.py) | `PolygonStyle`: polygon outlines and translucent fills. |
 | [mask_style.py](./mask_style.py) | `MaskStyle`: mask tints and outlines. |
 | [label_style.py](./label_style.py) | `LabelStyle`: rasterizer, text and plate styles, placements and contrast text color of labels. |
-| [label_style_config.py](./label_style_config.py) | `LabelStyleConfig`: builds `LabelStyle` from YAML or Hydra configs, converting its rasterizer and contrast text color. |
+| [label_style_config.py](./label_style_config.py) | `LabelStyleConfig`: builds `LabelStyle` from YAML or Hydra configs, converting its rasterizer and switching the contrast text color on. |
 | [label_text_style.py](./label_text_style.py) | `LabelTextStyle`: label text color and glyph outline. |
 | [label_plate_style.py](./label_plate_style.py) | `LabelPlateStyle`: label plate color, opacity and padding. |
 | [label_placement.py](./label_placement.py) | `LabelPlacement`: plate alignment around a point, margin, flipping, clamping and overlap avoidance. |

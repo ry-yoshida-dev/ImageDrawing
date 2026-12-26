@@ -48,7 +48,7 @@ drawing:
   labels:
     rasterizer: {kind: hershey, hershey: {height: 14, face: duplex}, is_freetype_fallback: true}
     is_text_color_by_contrast: true
-    contrast_text_color: {minimum_light_contrast: 4.5}
+    contrast_text_color: {dark: {value: '#000000'}, minimum_light_contrast: 4.5}
     text: {outline_width: 1}
     plate: {color: {value: '#202020'}, opacity: 0.85}
     placement: {vertical: top, avoidance: greedy}
@@ -114,8 +114,7 @@ def test_label_style_builds_from_a_hydra_yaml_section() -> None:
     assert (style.rasterizer.height, style.rasterizer.face) == (14, HersheyFontFace.DUPLEX)
     assert style.rasterizer.non_ascii_fallback == FreeTypeTextRasterizer()
     assert style.contrast_text_color is not None
-    assert style.contrast_text_color.minimum_light_contrast == 4.5
-    assert isinstance(style.contrast_text_color, ReadableTextColor)
+    assert style.contrast_text_color == ReadableTextColor(dark=Hex(value="#000000"), minimum_light_contrast=4.5)
     assert style.text == LabelTextStyle(outline_width=1)
     assert style.plate == LabelPlateStyle(color=Hex(value="#202020"), opacity=0.85)
     assert style.placement == LabelPlacement(vertical=VerticalAlignment.TOP, avoidance=LabelOverlapAvoidance.GREEDY)
