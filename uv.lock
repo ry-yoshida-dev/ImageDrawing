@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-19T10:03:23.687879Z"
+exclude-newer = "2026-12-19T11:43:39.375248Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -96,8 +96,8 @@ wheels = [
 
 [[package]]
 name = "color"
-version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/Color.git#9daddc25c5289d0d2e044ffb7acc12f7e9551141" }
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/Color.git?rev=106e2d303b134dba4ae257640583f817944513db#106e2d303b134dba4ae257640583f817944513db" }
 dependencies = [
     { name = "numpy" },
     { name = "typing-extensions" },
@@ -156,7 +156,7 @@ dev = [
 requires-dist = [
     { name = "array-type", git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4" },
     { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.20" },
-    { name = "color", git = "https://github.com/ry-yoshida-dev/Color.git" },
+    { name = "color", git = "https://github.com/ry-yoshida-dev/Color.git?rev=106e2d303b134dba4ae257640583f817944513db" },
     { name = "dataclass-initializer", marker = "extra == 'dev'", git = "https://github.com/ry-yoshida-dev/DataclassInitializer.git" },
     { name = "dictconfig-handler", marker = "extra == 'dev'", git = "https://github.com/ry-yoshida-dev/DictConfigHandler.git" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
