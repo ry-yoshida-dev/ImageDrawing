@@ -46,18 +46,25 @@ class RingPrimitive:
                 + f"{self.centers.shape}, {self.radii.shape}, {self.thicknesses.shape}, {self.colors.shape}"
             )
 
+    def item_regions(self) -> Int64Array:
+        """
+        Pixels each ring may touch, including its anti-aliased fringe.
+
+        Returns
+        -------
+        Int64Array
+            Regions as (x_start, y_start, x_stop, y_stop) rows, shape (N, 4).
+        """
+        reach: Float64Array = (self.radii + self.thicknesses / 2.0)[:, np.newaxis]
+        return PixelRegion.bounds_array(self.centers - reach, self.centers + reach)
+
     def region(self) -> PixelRegion | None:
         """
-        Pixels the rings may touch.
+        Pixels the rings may touch together.
 
         Returns
         -------
         PixelRegion | None
-            The region, or None when there is no ring.
+            The region enclosing :meth:`item_regions`, or None when there is no ring.
         """
-        if self.centers.shape[0] == 0:
-            return None
-        reach: Float64Array = (self.radii + self.thicknesses / 2.0)[:, np.newaxis]
-        lower: Float64Array = (self.centers - reach).min(axis=0)
-        upper: Float64Array = (self.centers + reach).max(axis=0)
-        return PixelRegion.from_bounds(float(lower[0]), float(lower[1]), float(upper[0]), float(upper[1]))
+        return PixelRegion.enclosing(self.item_regions())

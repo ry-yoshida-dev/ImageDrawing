@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import numpy as np
 from array_type import Int64Array, UInt8Array
 
 from ..raster import PixelRegion
@@ -39,20 +40,24 @@ class RectanglePrimitive:
         ):
             raise ValueError("every rectangle must have x_min <= x_max and y_min <= y_max.")
 
+    def item_regions(self) -> Int64Array:
+        """
+        Pixels each rectangle covers.
+
+        Returns
+        -------
+        Int64Array
+            Regions as (x_start, y_start, x_stop, y_stop) rows, shape (N, 4).
+        """
+        return (self.rectangles + np.array([0, 0, 1, 1], dtype=np.int64)).astype(np.int64)
+
     def region(self) -> PixelRegion | None:
         """
-        Pixels the rectangles cover.
+        Pixels the rectangles cover together.
 
         Returns
         -------
         PixelRegion | None
-            The region, or None when there is no rectangle.
+            The region enclosing :meth:`item_regions`, or None when there is no rectangle.
         """
-        if self.rectangles.shape[0] == 0:
-            return None
-        return PixelRegion(
-            x_start=int(self.rectangles[:, 0].min()),
-            y_start=int(self.rectangles[:, 1].min()),
-            x_stop=int(self.rectangles[:, 2].max()) + 1,
-            y_stop=int(self.rectangles[:, 3].max()) + 1,
-        )
+        return PixelRegion.enclosing(self.item_regions())

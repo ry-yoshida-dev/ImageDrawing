@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
-import numpy as np
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array, Int64Array, UInt8Array
 
 from ..raster import PixelRegion
 
@@ -34,18 +33,24 @@ class PolygonPrimitive:
         if any(polygon.ndim != 2 or polygon.shape[1] != 2 or polygon.shape[0] < 3 for polygon in self.vertices):
             raise ValueError("every polygon must have shape (K, 2) with K >= 3.")
 
+    def item_regions(self) -> Int64Array:
+        """
+        Pixels each polygon may touch, including its anti-aliased fringe.
+
+        Returns
+        -------
+        Int64Array
+            Regions as (x_start, y_start, x_stop, y_stop) rows, shape (N, 4).
+        """
+        return PixelRegion.vertex_bounds_array(self.vertices, 0.5)
+
     def region(self) -> PixelRegion | None:
         """
-        Pixels the polygons may touch.
+        Pixels the polygons may touch together.
 
         Returns
         -------
         PixelRegion | None
-            The region, or None when there is no polygon.
+            The region enclosing :meth:`item_regions`, or None when there is no polygon.
         """
-        if not self.vertices:
-            return None
-        stacked: Float64Array = np.concatenate(self.vertices, axis=0)
-        lower: Float64Array = stacked.min(axis=0) - 0.5
-        upper: Float64Array = stacked.max(axis=0) + 0.5
-        return PixelRegion.from_bounds(float(lower[0]), float(lower[1]), float(upper[0]), float(upper[1]))
+        return PixelRegion.enclosing(self.item_regions())

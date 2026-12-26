@@ -15,3 +15,6 @@ Unit tests run against both backends through the `drawer` fixture.
 | [test_labels.py](./test_labels.py) | Label placement at image borders, identical labels across backends, FreeType and Hershey text, Unicode and Japanese. |
 | [test_validation.py](./test_validation.py) | Style and argument validation, NaN skipping, empty inputs and per-item sizes. |
 | [test_raster.py](./test_raster.py) | Pixel rounding, regions, transforms, box outline bands, compositing and stroke outlines. |
+| [test_region_limits.py](./test_region_limits.py) | Layers and block-limited drawing identical to whole-image copies, shapes inside their item regions, tiles. |
+| [test_label_arrangement.py](./test_label_arrangement.py) | Box label positions, overlap avoidance, priorities, obstacles, bounds, determinism and contrast text colors. |
+| [test_configs.py](./test_configs.py) | Building every style, drawer and label placement from plain dicts, OmegaConf and YAML through DataclassInitializer, with default parity and strict type errors. |

@@ -3,7 +3,7 @@
 ## Overview
 
 Validated batches of one kind of shape, in canvas pixel coordinates and buffer channel order, that a `Drawer`
-rasterizes.
+rasterizes, each knowing the pixels every item may touch.
 
 ## Components
 

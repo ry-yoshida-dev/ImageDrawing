@@ -46,18 +46,27 @@ class SegmentPrimitive:
                 + f"{self.starts.shape}, {self.ends.shape}, {self.thicknesses.shape}, {self.colors.shape}"
             )
 
+    def item_regions(self) -> Int64Array:
+        """
+        Pixels each segment may touch, including its anti-aliased fringe.
+
+        Returns
+        -------
+        Int64Array
+            Regions as (x_start, y_start, x_stop, y_stop) rows, shape (N, 4).
+        """
+        reach: Float64Array = (self.thicknesses / 2.0)[:, np.newaxis]
+        return PixelRegion.bounds_array(
+            np.minimum(self.starts, self.ends) - reach, np.maximum(self.starts, self.ends) + reach
+        )
+
     def region(self) -> PixelRegion | None:
         """
-        Pixels the segments may touch.
+        Pixels the segments may touch together.
 
         Returns
         -------
         PixelRegion | None
-            The region, or None when there is no segment.
+            The region enclosing :meth:`item_regions`, or None when there is no segment.
         """
-        if self.starts.shape[0] == 0:
-            return None
-        reach: Float64Array = (self.thicknesses / 2.0)[:, np.newaxis]
-        lower: Float64Array = (np.minimum(self.starts, self.ends) - reach).min(axis=0)
-        upper: Float64Array = (np.maximum(self.starts, self.ends) + reach).max(axis=0)
-        return PixelRegion.from_bounds(float(lower[0]), float(lower[1]), float(upper[0]), float(upper[1]))
+        return PixelRegion.enclosing(self.item_regions())

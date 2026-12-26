@@ -28,8 +28,11 @@ class AlphaCompositor:
         opacity : float
             Weight of ``source`` in ``[0, 1]``.
         """
-        coverage: Float32Array = np.ones(target.shape[:2], dtype=np.float32)
-        AlphaCompositor.composite_layer(target, np.ascontiguousarray(source), coverage, opacity)
+        # Full coverage times the opacity is the opacity itself, so the weights are filled in directly.
+        weights: Float32Array = np.full(target.shape[:2], opacity, dtype=np.float32)
+        target[...] = cv2.blendLinear(
+            np.ascontiguousarray(target), np.ascontiguousarray(source), np.float32(1.0) - weights, weights
+        )
 
     @staticmethod
     def composite_layer(target: UInt8Array, colors: UInt8Array, coverage: Float32Array, opacity: float) -> None:

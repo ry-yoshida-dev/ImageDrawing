@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
-from color import ColorContainer, ColorType
+from color import ColorContainer, ColorType, ReadableTextColor
 
 from ..text import FreeTypeTextRasterizer, TextRasterizer
+from .box_label_placement import BoxLabelPlacement
 from .default_colors import BLACK, WHITE
 from .label_placement import LabelPlacement
 
@@ -18,6 +19,9 @@ class LabelStyle:
         Font and text renderer; text looks the same in every backend.
     text_color : ColorContainer[ColorType]
         Text color, used for labels without a text color of their own; alpha is ignored.
+    contrast_text_color : color.ReadableTextColor | None
+        Chooser of a dark or light text color per plate color by contrast, used instead of ``text_color`` for
+        labels without a text color of their own, or None to use ``text_color``.
     text_outline_color : ColorContainer[ColorType]
         Color of the outline around the glyphs.
     text_outline_width : int
@@ -31,7 +35,9 @@ class LabelStyle:
     vertical_padding : int
         Pixels between the text and the top and bottom plate edges.
     placement : LabelPlacement
-        Position of the plate relative to its anchor.
+        Position of the plate relative to its anchor point, for ``Canvas.draw_labels``.
+    box_placement : BoxLabelPlacement
+        Positions of the plate around its box and overlap avoidance, for ``Canvas.draw_box_labels``.
 
     Raises
     ------
@@ -48,6 +54,8 @@ class LabelStyle:
     horizontal_padding: int = 4
     vertical_padding: int = 2
     placement: LabelPlacement = LabelPlacement()
+    box_placement: BoxLabelPlacement = BoxLabelPlacement()
+    contrast_text_color: ReadableTextColor | None = None
 
     def __post_init__(self) -> None:
         if self.text_outline_width < 0 or self.horizontal_padding < 0 or self.vertical_padding < 0:

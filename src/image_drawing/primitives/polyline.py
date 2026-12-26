@@ -43,22 +43,30 @@ class PolylinePrimitive:
         if any(polyline.ndim != 2 or polyline.shape[1] != 2 or polyline.shape[0] == 0 for polyline in self.vertices):
             raise ValueError("every polyline must have shape (K, 2) with K >= 1.")
 
+    def item_regions(self) -> Int64Array:
+        """
+        Pixels each polyline may touch, including its anti-aliased fringe.
+
+        Returns
+        -------
+        Int64Array
+            Regions as (x_start, y_start, x_stop, y_stop) rows, shape (N, 4).
+        """
+        if not self.vertices:
+            return np.zeros((0, 4), dtype=np.int64)
+        # Every polyline gets the widest reach, so that the enclosing region matches the batch's widest stroke.
+        return PixelRegion.vertex_bounds_array(self.vertices, float(self.thicknesses.max()) / 2.0)
+
     def region(self) -> PixelRegion | None:
         """
-        Pixels the polylines may touch.
+        Pixels the polylines may touch together.
 
         Returns
         -------
         PixelRegion | None
-            The region, or None when there is no polyline.
+            The region enclosing :meth:`item_regions`, or None when there is no polyline.
         """
-        if not self.vertices:
-            return None
-        reach: float = float(self.thicknesses.max()) / 2.0
-        stacked: Float64Array = np.concatenate(self.vertices, axis=0)
-        lower: Float64Array = stacked.min(axis=0) - reach
-        upper: Float64Array = stacked.max(axis=0) + reach
-        return PixelRegion.from_bounds(float(lower[0]), float(lower[1]), float(upper[0]), float(upper[1]))
+        return PixelRegion.enclosing(self.item_regions())
 
     def segments(self) -> tuple[Float64Array, Float64Array, Int64Array]:
         """

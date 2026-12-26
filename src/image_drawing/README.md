@@ -16,7 +16,8 @@ back to the input's kind of image.
 | [images/](./images/README.md) | `ChannelOrder` and the adapters between caller images and the drawing buffer. |
 | [styles/](./styles/README.md) | Frozen style dataclasses and the enums they use. |
 | [text/](./text/README.md) | Text rasterizers turning labels into coverage masks. |
-| [layout/](./layout/README.md) | Box anchors, box outline bands and label plate placement. |
+| [layout/](./layout/README.md) | Box anchors, box outline bands and label plate placement with overlap avoidance. |
 | [primitives/](./primitives/README.md) | Validated shape batches a drawer rasterizes. |
-| [raster/](./raster/README.md) | Pixel rounding, regions, transforms, alpha compositing and mask contours. |
+| [raster/](./raster/README.md) | Pixel rounding, regions, tiles, lazily copied layers, alpha compositing and mask contours. |
 | [inputs/](./inputs/README.md) | Validation of caller colors, coordinates and per-item sizes. |
+| [configs/](./configs/README.md) | Styles, label placement, text rasterizer and backend in plain values for YAML and Hydra configs. |
