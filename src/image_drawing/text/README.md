@@ -1,0 +1,14 @@
+# text
+
+## Overview
+
+Rasterization of single-line labels into coverage masks, independent of the drawing backend.
+
+## Components
+
+| Component | Description |
+| --------- | ----------- |
+| [text_rasterizer.py](./text_rasterizer.py) | `TextRasterizer`: abstract rasterizer validating the text. |
+| [text_rasterizers/](./text_rasterizers/README.md) | FreeType and Hershey implementations. |
+| [text_bitmap.py](./text_bitmap.py) | `TextBitmap`: fill and outline coverage of one line of text. |
+| [hershey_font_face.py](./hershey_font_face.py) | `HersheyFontFace`: OpenCV's Hershey font faces. |

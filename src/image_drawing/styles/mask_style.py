@@ -1,0 +1,36 @@
+from dataclasses import dataclass
+
+from color import ColorContainer, ColorType
+
+from .default_colors import GREEN
+
+
+@dataclass(frozen=True)
+class MaskStyle:
+    """
+    Appearance of binary masks.
+
+    Attributes
+    ----------
+    color : ColorContainer[ColorType]
+        Tint color, used for masks without a color of their own; alpha is ignored.
+    opacity : float
+        Weight of the tint in ``[0, 1]``.
+    outline_thickness : int
+        Width in pixels of an outline along the mask boundaries, drawn opaque in the mask color; 0 draws none.
+
+    Raises
+    ------
+    ValueError
+        If ``opacity`` is outside ``[0, 1]`` or ``outline_thickness`` is negative.
+    """
+
+    color: ColorContainer[ColorType] = GREEN
+    opacity: float = 0.5
+    outline_thickness: int = 0
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.opacity <= 1.0:
+            raise ValueError(f"opacity must be in [0, 1]. got {self.opacity}")
+        if self.outline_thickness < 0:
+            raise ValueError(f"outline_thickness must not be negative. got {self.outline_thickness}")
