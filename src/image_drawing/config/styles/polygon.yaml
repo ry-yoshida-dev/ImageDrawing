@@ -1,0 +1,8 @@
+color:
+  value: '#00ff00'
+thickness: 2
+opacity: 1.0
+fill_opacity: 0.4
+is_filled_with_outline_color: true
+fill_color:
+  value: '#00ff00'

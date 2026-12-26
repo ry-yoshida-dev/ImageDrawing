@@ -20,4 +20,5 @@ back to the input's kind of image.
 | [layout/](./layout/README.md) | Box anchors, box outline bands and label plate placement with overlap avoidance. |
 | [primitives/](./primitives/README.md) | Validated shape batches a drawer rasterizes. |
 | [raster/](./raster/README.md) | Pixel rounding, regions, tiles, lazily copied layers, alpha compositing and mask contours. |
+| [config/](./config/README.md) | YAML presets of every style, text rasterizer and backend at their defaults. |
 | [inputs/](./inputs/README.md) | Validation of caller colors, coordinates and per-item sizes. |

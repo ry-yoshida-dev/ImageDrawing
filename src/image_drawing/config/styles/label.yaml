@@ -1,0 +1,50 @@
+rasterizer:
+  kind: freetype
+  size: 16
+  font_path: null
+  font_index: 0
+  hershey:
+    height: 12
+    face: simplex
+    thickness: 1
+  is_freetype_fallback: false
+text:
+  color:
+    value: '#ffffff'
+  outline_color:
+    value: '#000000'
+  outline_width: 0
+plate:
+  color:
+    value: '#000000'
+  opacity: 1.0
+  horizontal_padding: 4
+  vertical_padding: 2
+placement:
+  horizontal: left
+  vertical: bottom
+  margin: 0
+  is_flipped_to_fit: true
+  is_clamped: true
+  avoidance: none
+box_placement:
+  ranks:
+    above_left: 1
+    above_center: null
+    above_right: 3
+    inside_top_left: 2
+    inside_top_right: 4
+    inside_center: null
+    inside_bottom_left: 6
+    inside_bottom_right: 8
+    below_left: 5
+    below_center: null
+    below_right: 7
+  avoidance: greedy
+  margin: 0
+  is_clamped: true
+is_text_color_by_contrast: false
+contrast_text_color:
+  dark: '#141418'
+  light: '#ffffff'
+  minimum_light_contrast: 3.0

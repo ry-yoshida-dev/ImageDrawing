@@ -18,3 +18,4 @@ Unit tests run against both backends through the `drawer` fixture.
 | [test_region_limits.py](./test_region_limits.py) | Layers and block-limited drawing identical to whole-image copies, shapes inside their item regions, tiles. |
 | [test_label_arrangement.py](./test_label_arrangement.py) | Box label positions, overlap avoidance, priorities, obstacles, bounds, determinism and contrast text colors. |
 | [test_configs.py](./test_configs.py) | Building every style, drawer and label placement from plain dicts, OmegaConf and YAML through DataclassInitializer, with default parity and strict type errors. |
+| [test_config_presets.py](./test_config_presets.py) | Every packaged YAML preset builds and equals the defaults. |

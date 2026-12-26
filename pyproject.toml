@@ -46,7 +46,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-image_drawing = ["py.typed"]
+image_drawing = ["py.typed", "config/*/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
