@@ -20,4 +20,4 @@ back to the input's kind of image.
 | [primitives/](./primitives/README.md) | Validated shape batches a drawer rasterizes. |
 | [raster/](./raster/README.md) | Pixel rounding, regions, tiles, lazily copied layers, alpha compositing and mask contours. |
 | [inputs/](./inputs/README.md) | Validation of caller colors, coordinates and per-item sizes. |
-| [configs/](./configs/README.md) | Styles, label placement, text rasterizer and backend in plain values for YAML and Hydra configs. |
+| [configs/](./configs/README.md) | Label style, text rasterizer and backend choice in plain values for YAML and Hydra configs. |

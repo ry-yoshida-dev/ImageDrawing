@@ -3,7 +3,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 from array_type import BoolArray, Int64Array, UInt8Array
-from color.container import RGB_INT
+from color.container import Hex
 
 from image_drawing import (
     BoxStyle,
@@ -44,13 +44,13 @@ def _scene(seed: int, height: int, width: int) -> Scene:
     masks[0, : height // 3, : width // 4] = True
     masks[1, height // 2 :, width // 2 : width // 2 + 5] = True
     overlay: UInt8Array = rng.integers(0, 256, (height, width, 3), dtype=np.uint8)
-    white = RGB_INT(value=(255, 255, 255))
+    white = Hex(value="#ffffff")
     thicknesses: Int64Array = rng.integers(1, 9, 12)
     radii = rng.uniform(0, 9, 12)
 
     def draw(canvas: Canvas[UInt8Array]) -> None:
         canvas.draw_segments(points, ends, LineStyle(thickness=4, opacity=0.6), thicknesses=thicknesses)
-        canvas.draw_points(points, PointStyle(radius=6, border_color=white), radii=radii)
+        canvas.draw_points(points, PointStyle(radius=6, border_color=white, border_thickness=1), radii=radii)
         canvas.draw_points(points[:4], PointStyle(radius=3, is_filled=False, thickness=2, opacity=0.5))
         canvas.draw_polylines([points[:5], ends[:3]], LineStyle(thickness=3), is_closed=True)
         canvas.draw_polygons([points[5:9]], PolygonStyle(fill_opacity=0.4))
@@ -170,9 +170,7 @@ def test_translucent_call_across_the_full_width_stays_translucent() -> None:
     for drawer in (OpenCVDrawer(), PillowDrawer()):
         rendered = (
             Canvas.open(np.zeros((20, 30, 3), dtype=np.uint8), channel_order=ChannelOrder.RGB, drawer=drawer)
-            .draw_boxes(
-                [[-5, 5, 40, 10]], BoxStyle(color=RGB_INT(value=(200, 200, 200)), thickness=0, fill_opacity=0.5)
-            )
+            .draw_boxes([[-5, 5, 40, 10]], BoxStyle(color=Hex(value="#c8c8c8"), thickness=0, fill_opacity=0.5))
             .render()
         )
         np.testing.assert_array_equal(rendered[7, 15], [100, 100, 100])

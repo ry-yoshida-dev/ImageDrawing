@@ -1,12 +1,12 @@
 import numpy as np
 import pytest
 from array_type import BoolArray, UInt8Array
-from color.container import RGB_INT
+from color.container import Hex
 from conftest import blank
 
 from image_drawing import BoxStyle, Canvas, ChannelOrder, Drawer, LineStyle, PointStyle
 
-WHITE = RGB_INT(value=(255, 255, 255))
+WHITE = Hex(value="#ffffff")
 
 
 def test_overlapping_items_of_one_call_blend_once(drawer: Drawer) -> None:

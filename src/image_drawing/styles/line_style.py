@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from color import ColorContainer, ColorType
+from color.container import Hex
 
 from .default_colors import GREEN
 
@@ -12,8 +12,8 @@ class LineStyle:
 
     Attributes
     ----------
-    color : ColorContainer[ColorType]
-        Stroke color, used for items without a color of their own; alpha is ignored.
+    color : color.container.Hex
+        Stroke color, used for items without a color of their own.
     thickness : int
         Stroke width in pixels, used for items without a thickness of their own.
     opacity : float
@@ -25,7 +25,7 @@ class LineStyle:
         If ``thickness`` is not positive or ``opacity`` is outside ``[0, 1]``.
     """
 
-    color: ColorContainer[ColorType] = GREEN
+    color: Hex = GREEN
     thickness: int = 2
     opacity: float = 1.0
 

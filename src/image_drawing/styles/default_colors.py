@@ -1,6 +1,5 @@
-from color import ColorContainer, ColorType
-from color.container import RGB_INT
+from color.container import Hex
 
-BLACK: ColorContainer[ColorType] = RGB_INT(value=(0, 0, 0))
-WHITE: ColorContainer[ColorType] = RGB_INT(value=(255, 255, 255))
-GREEN: ColorContainer[ColorType] = RGB_INT(value=(0, 255, 0))
+BLACK: Hex = Hex(value="#000000")
+WHITE: Hex = Hex(value="#ffffff")
+GREEN: Hex = Hex(value="#00ff00")

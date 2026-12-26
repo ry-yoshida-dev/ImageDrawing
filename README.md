@@ -33,7 +33,7 @@ pip install git+https://github.com/ry-yoshida-dev/ImageDrawing.git
 ```python
 import numpy as np
 from color import ReadableTextColor
-from color.container import RGB_INT
+from color.container import Hex
 
 from image_drawing import BoxStyle, Canvas, ChannelOrder, LabelStyle, LineStyle, OpenCVDrawer, PointStyle
 
@@ -43,12 +43,13 @@ labels = LabelStyle(contrast_text_color=ReadableTextColor())
 canvas.draw_box_labels(texts, boxes_xyxy, labels, plate_colors=class_colors, priorities=scores)
 with canvas.layer(opacity=0.8) as skeleton:
     skeleton.draw_segments(keypoints[edges[:, 0]], keypoints[edges[:, 1]], LineStyle(thickness=3), colors=side_colors)
-    skeleton.draw_points(keypoints, PointStyle(radius=4, border_color=RGB_INT(value=(255, 255, 255))))
+    skeleton.draw_points(keypoints, PointStyle(radius=4, border_color=Hex(value="#ffffff"), border_thickness=1))
 drawing = canvas.render()  # a new BGR array; frame is unchanged
 ```
 
 PIL images work the same way and render back to PIL images: `Canvas.open(pil_image).draw_points(points).render()`.
 
-Styles, label placement and the backend can also come from YAML or Hydra configs: the dataclasses in
-[`image_drawing.configs`](src/image_drawing/configs/README.md) hold plain values (hex colors, enum values, numbers),
-build with `DataclassInitializer` or `DictConfigHandler`, and turn into the runtime objects with `build()`.
+The point, line, box, polygon and mask styles build from YAML or Hydra sections directly with `DataclassInitializer` or
+`DictConfigHandler`; colors are written as `{value: '#rrggbb'}`. The label style, text rasterizer and backend, which
+choose among implementations, build through the configs in
+[`image_drawing.configs`](src/image_drawing/configs/README.md).

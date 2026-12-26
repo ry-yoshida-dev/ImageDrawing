@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from color import ColorContainer, ColorType, ReadableTextColor
+from color import ReadableTextColor
+from color.container import Hex
 
 from ..text import FreeTypeTextRasterizer, TextRasterizer
 from .box_label_placement import BoxLabelPlacement
@@ -17,16 +18,16 @@ class LabelStyle:
     ----------
     rasterizer : TextRasterizer
         Font and text renderer; text looks the same in every backend.
-    text_color : ColorContainer[ColorType]
-        Text color, used for labels without a text color of their own; alpha is ignored.
+    text_color : color.container.Hex
+        Text color, used for labels without a text color of their own.
     contrast_text_color : color.ReadableTextColor | None
         Chooser of a dark or light text color per plate color by contrast, used instead of ``text_color`` for
         labels without a text color of their own, or None to use ``text_color``.
-    text_outline_color : ColorContainer[ColorType]
+    text_outline_color : color.container.Hex
         Color of the outline around the glyphs.
     text_outline_width : int
         Outline width in pixels; 0 draws none.
-    plate_color : ColorContainer[ColorType]
+    plate_color : color.container.Hex
         Plate color, used for labels without a plate color of their own.
     plate_opacity : float
         Weight of the plate in ``[0, 1]``; 0 draws no plate.
@@ -46,10 +47,10 @@ class LabelStyle:
     """
 
     rasterizer: TextRasterizer = FreeTypeTextRasterizer()
-    text_color: ColorContainer[ColorType] = WHITE
-    text_outline_color: ColorContainer[ColorType] = BLACK
+    text_color: Hex = WHITE
+    text_outline_color: Hex = BLACK
     text_outline_width: int = 0
-    plate_color: ColorContainer[ColorType] = BLACK
+    plate_color: Hex = BLACK
     plate_opacity: float = 1.0
     horizontal_padding: int = 4
     vertical_padding: int = 2

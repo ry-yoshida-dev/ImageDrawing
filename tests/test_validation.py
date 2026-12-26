@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from color.container import RGB_INT
+from color.container import Hex
 from conftest import blank
 
 from image_drawing import (
@@ -21,7 +21,7 @@ from image_drawing import (
 from image_drawing.primitives import DiscPrimitive, RectanglePrimitive
 
 NAN = float("nan")
-WHITE = RGB_INT(value=(255, 255, 255))
+WHITE = Hex(value="#ffffff")
 
 
 @pytest.mark.parametrize(
@@ -29,7 +29,7 @@ WHITE = RGB_INT(value=(255, 255, 255))
     [
         lambda: PointStyle(radius=-1.0),
         lambda: PointStyle(thickness=0),
-        lambda: PointStyle(border_thickness=0),
+        lambda: PointStyle(border_thickness=-1),
         lambda: PointStyle(opacity=1.5),
         lambda: LineStyle(thickness=0),
         lambda: LineStyle(opacity=-0.1),

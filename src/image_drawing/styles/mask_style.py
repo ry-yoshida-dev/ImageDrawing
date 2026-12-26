@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from color import ColorContainer, ColorType
+from color.container import Hex
 
 from .default_colors import GREEN
 
@@ -12,8 +12,8 @@ class MaskStyle:
 
     Attributes
     ----------
-    color : ColorContainer[ColorType]
-        Tint color, used for masks without a color of their own; alpha is ignored.
+    color : color.container.Hex
+        Tint color, used for masks without a color of their own.
     opacity : float
         Weight of the tint in ``[0, 1]``.
     outline_thickness : int
@@ -25,7 +25,7 @@ class MaskStyle:
         If ``opacity`` is outside ``[0, 1]`` or ``outline_thickness`` is negative.
     """
 
-    color: ColorContainer[ColorType] = GREEN
+    color: Hex = GREEN
     opacity: float = 0.5
     outline_thickness: int = 0
 

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from array_type import Float64Array, Int64Array, UInt8Array
-from color.container import RGB_INT
+from color.container import Hex
 from conftest import blank
 
 from image_drawing import (
@@ -24,7 +24,7 @@ from image_drawing import (
 from image_drawing.layout import LabelLayout
 
 NAN = float("nan")
-RED = RGB_INT(value=(255, 0, 0))
+RED = Hex(value="#ff0000")
 
 
 def _plates(anchors: list[list[float]], placement: LabelPlacement, size: tuple[int, int] = (20, 10)) -> list[list[int]]:

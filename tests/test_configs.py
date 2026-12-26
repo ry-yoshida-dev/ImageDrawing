@@ -29,27 +29,18 @@ from image_drawing import (
     StrokeAlignment,
     VerticalAlignment,
 )
-from image_drawing.configs import (
-    BoxStyleConfig,
-    DrawerConfig,
-    LabelStyleConfig,
-    LineStyleConfig,
-    MaskStyleConfig,
-    PointStyleConfig,
-    PolygonStyleConfig,
-    TextRasterizerConfig,
-)
+from image_drawing.configs import DrawerConfig, LabelStyleConfig, TextRasterizerConfig
 
 _YAML = """
 drawing:
   drawer:
     backend: opencv
     opencv: {line_type: eight_connected, block_size: 16}
-  points: {color: '#FF0000', radius: 4.5, border_color: '#ffffff'}
+  points: {color: {value: '#FF0000'}, radius: 4.5, border_color: {value: '#ffffff'}, border_thickness: 1}
   lines: {thickness: 3, opacity: 0.8}
-  boxes: {alignment: inside, fill_opacity: 0.2, fill_color: '#0000ff'}
+  boxes: {alignment: inside, fill_opacity: 0.2, is_filled_with_outline_color: false, fill_color: {value: '#0000ff'}}
   polygons: {thickness: 0}
-  masks: {color: '#00ffff', outline_thickness: 1}
+  masks: {color: {value: '#00ffff'}, outline_thickness: 1}
   labels:
     rasterizer: {kind: hershey, hershey: {height: 14, face: duplex}, is_freetype_fallback: true}
     is_text_color_by_contrast: true
@@ -82,11 +73,6 @@ def _normalized(value: object) -> object:
 @pytest.mark.parametrize(
     ("build", "default"),
     [
-        (lambda: PointStyleConfig().build(), PointStyle()),
-        (lambda: LineStyleConfig().build(), LineStyle()),
-        (lambda: BoxStyleConfig().build(), BoxStyle()),
-        (lambda: PolygonStyleConfig().build(), PolygonStyle()),
-        (lambda: MaskStyleConfig().build(), MaskStyle()),
         (lambda: LabelStyleConfig().build(), LabelStyle()),
         (lambda: TextRasterizerConfig().build(), FreeTypeTextRasterizer()),
         (lambda: DrawerConfig().build(), PillowDrawer()),
@@ -98,14 +84,17 @@ def test_config_defaults_build_the_runtime_defaults(build: Callable[[], object],
 
 def test_styles_build_from_a_hydra_yaml_section() -> None:
     handler = _handler()
-    points = handler.build_dataclass(PointStyleConfig, "drawing.points").build()
-    assert points.color == Hex(value="#FF0000") and points.radius == 4.5 and points.border_color == Hex(value="#ffffff")
-    lines = handler.build_dataclass(LineStyleConfig, "drawing.lines").build()
+    points = handler.build_dataclass(PointStyle, "drawing.points")
+    assert points == PointStyle(
+        color=Hex(value="#FF0000"), radius=4.5, border_color=Hex(value="#ffffff"), border_thickness=1
+    )
+    lines = handler.build_dataclass(LineStyle, "drawing.lines")
     assert (lines.thickness, lines.opacity) == (3, 0.8)
-    boxes = handler.build_dataclass(BoxStyleConfig, "drawing.boxes").build()
-    assert boxes.alignment is StrokeAlignment.INSIDE and boxes.fill_color == Hex(value="#0000ff")
-    assert handler.build_dataclass(PolygonStyleConfig, "drawing.polygons").build().thickness == 0
-    masks = handler.build_dataclass(MaskStyleConfig, "drawing.masks").build()
+    boxes = handler.build_dataclass(BoxStyle, "drawing.boxes")
+    assert boxes.alignment is StrokeAlignment.INSIDE and not boxes.is_filled_with_outline_color
+    assert boxes.fill_color == Hex(value="#0000ff")
+    assert handler.build_dataclass(PolygonStyle, "drawing.polygons").thickness == 0
+    masks = handler.build_dataclass(MaskStyle, "drawing.masks")
     assert (masks.color, masks.outline_thickness) == (Hex(value="#00ffff"), 1)
 
 
@@ -146,11 +135,11 @@ def test_freetype_font_path_is_a_string_in_configs(tmp_path: Path) -> None:
 
 def test_invalid_config_values_are_rejected() -> None:
     with pytest.raises(ValueError):
-        DataclassInitializer.build(PointStyleConfig, {"color": "green"}).build()
+        DataclassInitializer.build(PointStyle, {"color": {"value": "green"}})
     with pytest.raises(ValueError):
         DataclassInitializer.build(BoxLabelPlacement, {"ranks": {"above_left": 1, "below_left": 1}})
     with pytest.raises(ValueError):
         DataclassInitializer.build(DrawerConfig, {"backend": "cairo"})
     with pytest.raises(TypeError):
         # DataclassInitializer is strict on purpose: an integer is not a float.
-        DataclassInitializer.build(LineStyleConfig, {"opacity": 1})
+        DataclassInitializer.build(LineStyle, {"opacity": 1})

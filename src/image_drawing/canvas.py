@@ -228,7 +228,7 @@ class Canvas[ImageT]:
                     colors=item_colors,
                 )
             )
-        if style.border_color is not None:
+        if style.border_thickness > 0:
             # The border's outer edge meets the marker's outer edge, half a pixel beyond its radius.
             primitives.append(
                 RingPrimitive(
@@ -396,7 +396,7 @@ class Canvas[ImageT]:
         if style.fill_opacity > 0.0:
             fill_colors: UInt8Array = (
                 item_colors
-                if style.fill_color is None
+                if style.is_filled_with_outline_color
                 else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(pixels), 1))
             )
             self._draw([RectanglePrimitive(rectangles=pixels, colors=fill_colors)], style.fill_opacity)
@@ -448,7 +448,7 @@ class Canvas[ImageT]:
         if style.fill_opacity > 0.0:
             fill_colors: UInt8Array = (
                 kept_colors
-                if style.fill_color is None
+                if style.is_filled_with_outline_color
                 else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(shapes), 1))
             )
             self._draw([PolygonPrimitive(vertices=shapes, colors=fill_colors)], style.fill_opacity)

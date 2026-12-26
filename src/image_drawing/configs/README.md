@@ -10,11 +10,6 @@ turns each into its runtime object. Every default builds the runtime object's de
 
 | Component | Description |
 | --------- | ----------- |
-| [point_style.py](./point_style.py) | `PointStyleConfig`: builds `PointStyle`. |
-| [line_style.py](./line_style.py) | `LineStyleConfig`: builds `LineStyle`. |
-| [box_style.py](./box_style.py) | `BoxStyleConfig`: builds `BoxStyle`. |
-| [polygon_style.py](./polygon_style.py) | `PolygonStyleConfig`: builds `PolygonStyle`. |
-| [mask_style.py](./mask_style.py) | `MaskStyleConfig`: builds `MaskStyle`. |
 | [label_style.py](./label_style.py) | `LabelStyleConfig`: builds `LabelStyle` with its rasterizer, placements and contrast text color. |
 | [text_rasterizer.py](./text_rasterizer.py) | `TextRasterizerConfig`: builds a FreeType or Hershey rasterizer. |
 | [text_rasterizer_kind.py](./text_rasterizer_kind.py) | `TextRasterizerKind`: which rasterizer a config builds. |

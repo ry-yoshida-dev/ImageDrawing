@@ -2,7 +2,8 @@
 
 ## Overview
 
-Frozen, validated style dataclasses with defaults, and the enums they use.
+Frozen, validated style dataclasses with defaults, and the enums they use. All but `LabelStyle` build from YAML
+or Hydra sections directly.
 
 ## Components
 

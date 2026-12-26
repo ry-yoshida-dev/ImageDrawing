@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 from array_type import UInt8Array
-from color.container import RGB_INT, Hex
+from color.container import Hex
 from conftest import blank
 from PIL import Image
 
 from image_drawing import BoxStyle, Canvas, ChannelOrder, Drawer, DrawingBackend, OpenCVDrawer, PillowDrawer, PointStyle
 
-RED = RGB_INT(value=(255, 0, 0))
+RED = Hex(value="#ff0000")
 
 
 def test_array_input_returns_new_array_and_keeps_input(drawer: Drawer, noise_image: UInt8Array) -> None:

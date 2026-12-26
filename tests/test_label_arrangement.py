@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from array_type import Float64Array, Int64Array, UInt8Array
 from color import ReadableTextColor
-from color.container import RGB_INT
+from color.container import Hex
 from conftest import blank
 
 from image_drawing import (
@@ -149,7 +149,7 @@ def test_invalid_arrangement_inputs_are_rejected() -> None:
 
 
 def test_box_labels_on_a_canvas_avoid_each_other_and_earlier_labels(drawer: Drawer) -> None:
-    style = LabelStyle(rasterizer=HersheyTextRasterizer(), plate_color=RGB_INT(value=(255, 0, 0)))
+    style = LabelStyle(rasterizer=HersheyTextRasterizer(), plate_color=Hex(value="#ff0000"))
     canvas = Canvas.open(blank(120, 160), channel_order=ChannelOrder.RGB, drawer=drawer)
     canvas.draw_box_labels(["one", "two"], [[40, 60, 120, 110], [42, 61, 125, 112]], style)
     canvas.draw_box_labels(["three"], [[41, 62, 126, 113]], style)

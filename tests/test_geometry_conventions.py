@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from array_type import BoolArray, UInt8Array
-from color.container import RGB_INT
+from color.container import Hex
 from conftest import blank
 
 from image_drawing import (
@@ -20,7 +20,7 @@ from image_drawing import (
 )
 
 NAN = float("nan")
-WHITE = RGB_INT(value=(255, 255, 255))
+WHITE = Hex(value="#ffffff")
 
 
 def _coverage(image: UInt8Array) -> float:
@@ -221,7 +221,7 @@ def test_backends_agree_on_a_mixed_scene() -> None:
         canvas = Canvas.open(np.full((120, 160, 3), 60, dtype=np.uint8), channel_order=ChannelOrder.RGB, drawer=drawer)
         keypoints = np.array([[40.2, 20.7], [30.5, 60.1], [50.0, 60.0], [20.3, 100.4], [60.8, 99.6]])
         canvas.draw_segments(keypoints[[0, 0, 1, 2]], keypoints[[1, 2, 3, 4]], LineStyle(thickness=3))
-        canvas.draw_points(keypoints, PointStyle(radius=4, border_color=WHITE))
+        canvas.draw_points(keypoints, PointStyle(radius=4, border_color=WHITE, border_thickness=1))
         canvas.draw_polygons([[[100, 10], [150, 30], [130, 80], [95, 60]]], PolygonStyle())
         canvas.draw_polylines([np.stack([np.linspace(5, 155, 40), 110 + 6 * np.sin(np.linspace(0, 9, 40))], 1)])
         canvas.draw_boxes([[10, 10, 70, 105]], BoxStyle(fill_opacity=0.2))
