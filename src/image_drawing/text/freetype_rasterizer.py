@@ -1,32 +1,35 @@
+from __future__ import annotations
+
 import math
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, lru_cache
 from pathlib import Path
-from typing import override
 
 import numpy as np
 from array_type import UInt8Array
 from PIL import Image, ImageDraw, ImageFont
 
-from ..text_bitmap import TextBitmap
-from ..text_rasterizer import TextRasterizer
+from .text_bitmap import TextBitmap
 
 
 @dataclass(frozen=True)
-class FreeTypeTextRasterizer(TextRasterizer):
+class FreeTypeTextRasterizer:
     """
-    Anti-aliased text from a TrueType or OpenType font, rendered by Pillow's FreeType binding.
+    Turns one line of text into anti-aliased coverage masks that any backend composites the same way.
 
-    Without ``font_path`` it uses the scalable font bundled with Pillow, which covers Latin, Greek and Cyrillic
-    but not CJK; for Japanese or other scripts pass a font that covers them, such as Noto Sans CJK. Fonts are loaded
-    once per rasterizer.
+    Text is rendered from a TrueType or OpenType font by Pillow's FreeType binding. Without ``font_path`` it uses the
+    scalable font bundled with Pillow, which covers Latin, Greek and Cyrillic but not CJK; for Japanese or other
+    scripts pass a font that covers them, such as Noto Sans CJK. Fonts are loaded once per rasterizer.
+
+    A rasterizer is a font at one size; :meth:`resized` gives the same font at other sizes, so labels of mixed sizes
+    share one font specification.
 
     Attributes
     ----------
     size : int
         Font size (em height) in pixels.
-    font_path : pathlib.Path | None
-        Font file, or None for Pillow's bundled font.
+    font_path : str | pathlib.Path | None
+        Font file, as a string in YAML or Hydra configs, or None for Pillow's bundled font.
     font_index : int
         Face to load from a font collection such as a ``.ttc`` file.
 
@@ -39,7 +42,7 @@ class FreeTypeTextRasterizer(TextRasterizer):
     """
 
     size: int = 16
-    font_path: Path | None = None
+    font_path: str | Path | None = None
     font_index: int = 0
 
     def __post_init__(self) -> None:
@@ -47,19 +50,32 @@ class FreeTypeTextRasterizer(TextRasterizer):
             raise ValueError(f"size must be positive. got {self.size}")
         if self.font_index < 0:
             raise ValueError(f"font_index must not be negative. got {self.font_index}")
-        if self.font_path is not None and not self.font_path.is_file():
+        if self.font_path is not None and not Path(self.font_path).is_file():
             raise FileNotFoundError(f"font file not found: {self.font_path}")
 
-    @property
-    @override
-    def nominal_size(self) -> int:
+    # Rasterizers are immutable and hashable, and keeping the resized ones with their fonts loaded is the point.
+    @lru_cache(maxsize=256)
+    def resized(self, size: int) -> FreeTypeTextRasterizer:
         """
-        The font size (em height) in pixels.
-        """
-        return self.size
+        Return the same font at another size, created once per rasterizer and size and reused, fonts included.
 
-    @override
-    def _resized(self, size: int) -> "FreeTypeTextRasterizer":
+        Parameters
+        ----------
+        size : int
+            Positive font size (em height) in pixels.
+
+        Returns
+        -------
+        FreeTypeTextRasterizer
+            This rasterizer when ``size`` is its own, otherwise one with the same font at ``size``.
+
+        Raises
+        ------
+        ValueError
+            If ``size`` is not positive.
+        """
+        if size == self.size:
+            return self
         return FreeTypeTextRasterizer(size=size, font_path=self.font_path, font_index=self.font_index)
 
     @cached_property
@@ -79,8 +95,33 @@ class FreeTypeTextRasterizer(TextRasterizer):
             raise OSError("Pillow was built without FreeType, so no scalable default font is available.")
         return font
 
-    @override
-    def _rasterize(self, text: str, outline_width: int) -> TextBitmap:
+    def rasterize(self, text: str, outline_width: int = 0) -> TextBitmap:
+        """
+        Rasterize one line of text.
+
+        Parameters
+        ----------
+        text : str
+            Non-empty text without line breaks.
+        outline_width : int, optional
+            Width in pixels of the outline around the glyphs; 0 draws none.
+
+        Returns
+        -------
+        TextBitmap
+            Masks of the text, with ``outline`` set when ``outline_width`` is positive.
+
+        Raises
+        ------
+        ValueError
+            If ``text`` is empty or holds a line break, or ``outline_width`` is negative.
+        """
+        if not text:
+            raise ValueError("text must not be empty.")
+        if "\n" in text or "\r" in text:
+            raise ValueError(f"text must be a single line. got {text!r}")
+        if outline_width < 0:
+            raise ValueError(f"outline_width must not be negative. got {outline_width}")
         font: ImageFont.FreeTypeFont = self.font
         ascent, descent = font.getmetrics()
         left, top, right, bottom = font.getbbox(text, anchor="la", stroke_width=outline_width)

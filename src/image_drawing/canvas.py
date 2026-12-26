@@ -22,7 +22,7 @@ from .primitives import (
     RingPrimitive,
     SegmentPrimitive,
 )
-from .raster import AlphaCompositor, LayerBuffer, MaskContours, PixelGrid
+from .raster import AlphaCompositor, MaskContours, PixelGrid
 from .styles import BoxStyle, LabelStyle, LineStyle, MaskStyle, PointStyle, PolygonStyle
 from .text import TextBitmap
 from .types import Colors
@@ -57,8 +57,6 @@ class Canvas[ImageT]:
         self._drawer: Drawer = drawer
         self._buffer: UInt8Array = adapter.open_buffer()
         self._channel_order: ChannelOrder = adapter.buffer_channel_order
-        # Set on canvases yielded by layer(): their buffer is copied from the parent only where drawing happens.
-        self._layer_buffer: LayerBuffer | None = None
         # Plates of the labels drawn so far, shared with layers, for labels placed later to avoid.
         self._label_plates: list[Int64Array] = []
 
@@ -171,8 +169,6 @@ class Canvas[ImageT]:
         ImageT
             The caller's image holding the drawing when opened in place, otherwise a new image.
         """
-        if self._layer_buffer is not None:
-            self._layer_buffer.prepare_all()
         return self._adapter.render(self._buffer)
 
     def draw_points(
@@ -238,7 +234,7 @@ class Canvas[ImageT]:
                     colors=np.tile(ColorInput.single(style.border_color, self._channel_order), (kept_count, 1)),
                 )
             )
-        self._draw(primitives, style.opacity)
+        self._drawer.draw(self._buffer, primitives, style.opacity)
         return self
 
     def draw_segments(
@@ -293,7 +289,7 @@ class Canvas[ImageT]:
             thicknesses=item_thicknesses[is_kept],
             colors=item_colors[is_kept],
         )
-        self._draw([primitive], style.opacity)
+        self._drawer.draw(self._buffer, [primitive], style.opacity)
         return self
 
     def draw_polylines(
@@ -348,7 +344,7 @@ class Canvas[ImageT]:
             colors=item_colors[is_kept],
             is_closed=is_closed,
         )
-        self._draw([primitive], style.opacity)
+        self._drawer.draw(self._buffer, [primitive], style.opacity)
         return self
 
     def draw_boxes(
@@ -421,8 +417,10 @@ class Canvas[ImageT]:
         for run in self._runs(item_opacities):
             weight: float = float(item_opacities[run.start])
             if style.fill_opacity * weight > 0.0:
-                self._draw(
-                    [RectanglePrimitive(rectangles=pixels[run], colors=fill_colors[run])], style.fill_opacity * weight
+                self._drawer.draw(
+                    self._buffer,
+                    [RectanglePrimitive(rectangles=pixels[run], colors=fill_colors[run])],
+                    style.fill_opacity * weight,
                 )
             is_outlined: BoolArray = item_thicknesses[run] > 0
             if style.opacity * weight > 0.0 and bool(is_outlined.any()):
@@ -434,8 +432,10 @@ class Canvas[ImageT]:
                     style.corner_length,
                 )
                 outlined_colors: UInt8Array = item_colors[run][is_outlined]
-                self._draw(
-                    [RectanglePrimitive(rectangles=bands, colors=outlined_colors[box_indices])], style.opacity * weight
+                self._drawer.draw(
+                    self._buffer,
+                    [RectanglePrimitive(rectangles=bands, colors=outlined_colors[box_indices])],
+                    style.opacity * weight,
                 )
         return self
 
@@ -496,7 +496,7 @@ class Canvas[ImageT]:
                 if style.is_filled_with_outline_color
                 else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(shapes), 1))
             )
-            self._draw([PolygonPrimitive(vertices=shapes, colors=fill_colors)], style.fill_opacity)
+            self._drawer.draw(self._buffer, [PolygonPrimitive(vertices=shapes, colors=fill_colors)], style.fill_opacity)
         if style.thickness > 0:
             outline: PolylinePrimitive = PolylinePrimitive(
                 vertices=shapes,
@@ -504,7 +504,7 @@ class Canvas[ImageT]:
                 colors=kept_colors,
                 is_closed=True,
             )
-            self._draw([outline], style.opacity)
+            self._drawer.draw(self._buffer, [outline], style.opacity)
         return self
 
     def draw_masks(
@@ -517,7 +517,8 @@ class Canvas[ImageT]:
         """
         Tint binary masks, later masks covering earlier ones, and optionally outline them.
 
-        Each pixel is tinted once, by the last mask covering it, so overlapping masks never stack their opacity.
+        Each pixel is tinted once, by the last mask covering it, so overlapping masks never stack their opacity, unless
+        ``style.is_overlap_blended`` blends every mask over the ones before it. Outlines are drawn over all tints.
         Masks look identical in every backend except for their outlines' anti-aliasing.
 
         Parameters
@@ -552,11 +553,11 @@ class Canvas[ImageT]:
         item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
         if count == 0:
             return self
-        if style.opacity > 0.0:
+        if style.opacity > 0.0 and style.is_overlap_blended:
+            AlphaCompositor.blend_masks(self._buffer, stacked, item_colors, style.opacity)
+        elif style.opacity > 0.0:
             is_covered: BoolArray = stacked.any(axis=0)
             topmost: Int64Array = (count - 1 - np.argmax(stacked[::-1], axis=0)).astype(np.int64)
-            if self._layer_buffer is not None:
-                self._layer_buffer.prepare_mask(is_covered)
             AlphaCompositor.blend_selected(self._buffer, is_covered, item_colors[topmost[is_covered]], style.opacity)
         if style.outline_thickness > 0:
             contours: list[Float64Array] = []
@@ -571,7 +572,7 @@ class Canvas[ImageT]:
                 colors=np.array(contour_colors, dtype=np.uint8).reshape(-1, 3),
                 is_closed=True,
             )
-            self._draw([outline], 1.0)
+            self._drawer.draw(self._buffer, [outline], 1.0)
         return self
 
     def draw_labels(
@@ -610,8 +611,8 @@ class Canvas[ImageT]:
             Priority of each label when avoiding overlaps, shape (N,), such as scores; higher ones are placed
             first, ties in input order. None places labels in input order.
         text_sizes : numpy.typing.ArrayLike | None, optional
-            Positive integer text size of each label in pixels, shape (N,), measured as ``style.rasterizer``'s
-            ``nominal_size``; each label is rasterized with ``style.rasterizer.resized(size)``, which keeps one
+            Positive integer text size of each label (em height) in pixels, shape (N,), overriding
+            ``style.rasterizer.size``; each label is rasterized with ``style.rasterizer.resized(size)``, which keeps one
             rasterizer per size loaded. None uses ``style.rasterizer`` for every label.
         paddings : numpy.typing.ArrayLike | None, optional
             Non-negative integer (horizontal, vertical) plate padding of each label in pixels, shape (N, 2),
@@ -694,8 +695,8 @@ class Canvas[ImageT]:
             get the better positions, ties in input order. None places labels in input order. Labels of every size
             are placed together in this one order.
         text_sizes : numpy.typing.ArrayLike | None, optional
-            Positive integer text size of each label in pixels, shape (N,), measured as ``style.rasterizer``'s
-            ``nominal_size``; each label is rasterized with ``style.rasterizer.resized(size)``, which keeps one
+            Positive integer text size of each label (em height) in pixels, shape (N,), overriding
+            ``style.rasterizer.size``; each label is rasterized with ``style.rasterizer.resized(size)``, which keeps one
             rasterizer per size loaded. None uses ``style.rasterizer`` for every label.
         paddings : numpy.typing.ArrayLike | None, optional
             Non-negative integer (horizontal, vertical) plate padding of each label in pixels, shape (N, 2),
@@ -833,124 +834,46 @@ class Canvas[ImageT]:
         """
         outline_color: UInt8Array = ColorInput.single(style.text.outline_color, self._channel_order)
         if style.plate.opacity > 0.0:
-            self._draw([RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate.opacity)
+            self._drawer.draw(
+                self._buffer, [RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate.opacity
+            )
         origins: Int64Array = (plates[:, :2] + paddings).astype(np.int64)
-        if self._layer_buffer is not None:
-            extents: Int64Array = np.array([[bitmap.width, bitmap.height] for bitmap in bitmaps], dtype=np.int64)
-            self._layer_buffer.prepare_regions(np.concatenate([origins, origins + extents], axis=1))
         for (x, y), bitmap, text_color in zip(origins.tolist(), bitmaps, text_colors, strict=True):
             if bitmap.outline is not None:
                 AlphaCompositor.composite_color(self._buffer, bitmap.outline, outline_color, x, y)
             AlphaCompositor.composite_color(self._buffer, bitmap.fill, text_color, x, y)
         self._label_plates.append(plates)
 
-    def blend_image(
-        self,
-        overlay: UInt8Array,
-        *,
-        channel_order: ChannelOrder,
-        opacity: float,
-        mask: npt.ArrayLike | None = None,
-    ) -> Self:
-        """
-        Mix a whole image of the same size into the canvas, such as a heat map.
-
-        Parameters
-        ----------
-        overlay : UInt8Array
-            Image of shape (H, W, 3).
-        channel_order : ChannelOrder
-            Channel order of ``overlay``.
-        opacity : float
-            Weight of ``overlay`` in ``[0, 1]``.
-        mask : numpy.typing.ArrayLike | None, optional
-            Boolean mask of shape (H, W) limiting the pixels mixed, or None for all pixels.
-
-        Returns
-        -------
-        Self
-            This canvas.
-
-        Raises
-        ------
-        TypeError
-            If ``overlay`` is not ``uint8`` or ``mask`` is not boolean.
-        ValueError
-            If a shape does not match the image or ``opacity`` is outside ``[0, 1]``.
-        """
-        if overlay.dtype != np.uint8:
-            raise TypeError(f"overlay must be a uint8 array. got {overlay.dtype}")
-        if overlay.shape != self._buffer.shape:
-            raise ValueError(f"overlay must have shape {self._buffer.shape}. got {overlay.shape}")
-        if not 0.0 <= opacity <= 1.0:
-            raise ValueError(f"opacity must be in [0, 1]. got {opacity}")
-        ordered: UInt8Array = overlay if channel_order == self._channel_order else overlay[..., ::-1]
-        if mask is None:
-            if self._layer_buffer is not None:
-                self._layer_buffer.prepare_all()
-            AlphaCompositor.blend(self._buffer, ordered, opacity)
-            return self
-        raw_mask: npt.NDArray[np.generic] = np.asarray(mask)
-        if raw_mask.dtype != np.bool_:
-            raise TypeError(f"mask must be boolean. got {raw_mask.dtype}")
-        is_selected: BoolArray = raw_mask.astype(np.bool_, copy=False)
-        if is_selected.shape != (self.height, self.width):
-            raise ValueError(f"mask must have shape ({self.height}, {self.width}). got {is_selected.shape}")
-        if self._layer_buffer is not None:
-            self._layer_buffer.prepare_mask(is_selected)
-        AlphaCompositor.blend_selected(self._buffer, is_selected, ordered[is_selected], opacity)
-        return self
-
     @contextmanager
-    def layer(self, opacity: float, *, tile_size: int = 64) -> Generator[Canvas[UInt8Array]]:
+    def layer(self, opacity: float) -> Generator[Canvas[UInt8Array]]:
         """
         Group several calls into one translucent layer.
 
         Everything drawn on the yielded canvas is mixed into this canvas with ``opacity`` once, on leaving the
         ``with`` block, so a skeleton's lines and points can be faded together without double blending where they
-        overlap. The layer copies and mixes only the tiles that its drawing touches, so its cost grows with the
-        drawn area rather than the image size; the result is the same as mixing a full copy. Tiles are copied when
-        first drawn on, so leave this canvas alone until the block ends.
+        overlap. The layer starts as a copy of this canvas, so leave this canvas alone until the block ends.
 
         Parameters
         ----------
         opacity : float
             Weight of the layer in ``[0, 1]``.
-        tile_size : int, optional
-            Side in pixels of the tiles the layer copies and mixes as a whole; smaller tiles follow sparse drawings
-            more closely at a higher cost per tile.
 
         Yields
         ------
         Canvas[UInt8Array]
-            Canvas over a copy of the current drawing, with the same backend; its :meth:`render` returns the whole
-            copy.
+            Canvas over a copy of the current drawing, with the same backend; its :meth:`render` returns that copy.
 
         Raises
         ------
         ValueError
-            If ``opacity`` is outside ``[0, 1]`` or ``tile_size`` is not positive.
+            If ``opacity`` is outside ``[0, 1]``.
         """
         if not 0.0 <= opacity <= 1.0:
             raise ValueError(f"opacity must be in [0, 1]. got {opacity}")
-        if tile_size < 1:
-            raise ValueError(f"tile_size must be positive. got {tile_size}")
-        layer_buffer: LayerBuffer = LayerBuffer(self._buffer, tile_size, parent=self._layer_buffer)
+        layer_buffer: UInt8Array = self._buffer.copy()
         layer_canvas: Canvas[UInt8Array] = Canvas(
-            ArrayImageAdapter(image=layer_buffer.buffer, channel_order=self._channel_order, is_in_place=True),
-            self._drawer,
+            ArrayImageAdapter(image=layer_buffer, channel_order=self._channel_order, is_in_place=True), self._drawer
         )
-        layer_canvas._layer_buffer = layer_buffer
         layer_canvas._label_plates = self._label_plates
         yield layer_canvas
-        layer_buffer.composite(opacity)
-
-    def _draw(self, primitives: Sequence[Primitive], opacity: float) -> None:
-        """
-        Draw shape batches as one layer, copying the touched tiles into a layer canvas first.
-        """
-        if self._layer_buffer is not None and opacity > 0.0:
-            self._layer_buffer.prepare_regions(
-                np.concatenate([primitive.item_regions() for primitive in primitives]).reshape(-1, 4)
-            )
-        self._drawer.draw(self._buffer, primitives, opacity)
+        AlphaCompositor.blend(self._buffer, layer_buffer, opacity)

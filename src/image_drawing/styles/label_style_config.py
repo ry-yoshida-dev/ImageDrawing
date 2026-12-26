@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from color import ReadableTextColor
 
-from ..text import TextRasterizerConfig
+from ..text import FreeTypeTextRasterizer
 from .box_label_placement import BoxLabelPlacement
 from .label_placement import LabelPlacement
 from .label_plate_style import LabelPlateStyle
@@ -15,14 +15,13 @@ class LabelStyleConfig:
     """
     ``LabelStyle`` for YAML or Hydra configs; the defaults build ``LabelStyle()``.
 
-    The text, plate, placement and contrast text color sections are the runtime dataclasses themselves; only the
-    rasterizer, which is chosen among implementations, is converted. Because an optional nested section cannot be
-    written in YAML, ``is_text_color_by_contrast`` switches ``contrast_text_color`` on.
+    The sections are the runtime dataclasses themselves. Because an optional nested section cannot be written in
+    YAML, ``is_text_color_by_contrast`` switches ``contrast_text_color`` on.
 
     Attributes
     ----------
-    rasterizer : TextRasterizerConfig
-        Font and text renderer.
+    rasterizer : FreeTypeTextRasterizer
+        Font size, file and face, written as a nested section.
     text : LabelTextStyle
         Text color and glyph outline, written as a nested section.
     plate : LabelPlateStyle
@@ -38,7 +37,7 @@ class LabelStyleConfig:
         ``{value: '#rrggbb'}``.
     """
 
-    rasterizer: TextRasterizerConfig = TextRasterizerConfig()
+    rasterizer: FreeTypeTextRasterizer = FreeTypeTextRasterizer()
     text: LabelTextStyle = LabelTextStyle()
     plate: LabelPlateStyle = LabelPlateStyle()
     placement: LabelPlacement = LabelPlacement()
@@ -54,16 +53,9 @@ class LabelStyleConfig:
         -------
         LabelStyle
             The style.
-
-        Raises
-        ------
-        ValueError
-            If a rasterizer value is out of range.
-        FileNotFoundError
-            If the font file does not exist.
         """
         return LabelStyle(
-            rasterizer=self.rasterizer.build(),
+            rasterizer=self.rasterizer,
             text=self.text,
             plate=self.plate,
             placement=self.placement,

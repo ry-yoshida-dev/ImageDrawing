@@ -14,14 +14,12 @@ class DrawerConfig:
     backend : DrawingBackend
         Backend to build, written by value, such as ``"opencv"``.
     pillow : PillowDrawer
-        Settings of the Pillow backend, written as a nested section of integers.
-    opencv : OpenCVDrawer
-        Settings of the OpenCV backend, written as a nested section, such as ``{"line_type": "antialiased"}``.
+        Settings of the Pillow backend, written as a nested section, such as ``{"supersampling": 4}``; the OpenCV
+        backend has none.
     """
 
     backend: DrawingBackend = DrawingBackend.PILLOW
     pillow: PillowDrawer = PillowDrawer()
-    opencv: OpenCVDrawer = OpenCVDrawer()
 
     def build(self) -> Drawer:
         """
@@ -30,10 +28,10 @@ class DrawerConfig:
         Returns
         -------
         Drawer
-            ``pillow`` or ``opencv``.
+            ``pillow`` or ``OpenCVDrawer()``.
         """
         match self.backend:
             case DrawingBackend.PILLOW:
                 return self.pillow
             case DrawingBackend.OPENCV:
-                return self.opencv
+                return OpenCVDrawer()

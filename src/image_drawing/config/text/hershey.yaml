@@ -1,9 +1,0 @@
-kind: hershey
-size: 16
-font_path: null
-font_index: 0
-hershey:
-  height: 12
-  face: simplex
-  thickness: 1
-is_freetype_fallback: false

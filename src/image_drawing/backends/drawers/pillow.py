@@ -21,6 +21,16 @@ from ..stroke_outline import StrokeOutline
 
 type _Ink = tuple[int, int, int, int]
 
+_TILE_SIZE: int = 512
+"""Side in image pixels of the largest area drawn on one layer, which bounds the memory a layer takes."""
+
+_BLOCK_SIZE: int = 64
+"""
+Side in image pixels of the blocks of a tile averaged and composited as a whole.
+
+Smaller blocks follow sparse shapes more closely at a higher cost per block; the result is always the same.
+"""
+
 
 @dataclass(frozen=True)
 class PillowDrawer(Drawer):
@@ -30,36 +40,27 @@ class PillowDrawer(Drawer):
     Pillow draws hard edges, so each call draws its shapes on a transparent layer ``supersampling`` times larger
     than the pixels they touch, averages every block of layer pixels back to one pixel, and composites the result
     over the target. Only the shapes are supersampled; the image itself is never resampled, and rectangles, which
-    cover whole pixels, are never supersampled. Large areas are drawn tile by tile, so a layer never exceeds
-    ``4 * (tile_size * supersampling) ** 2`` bytes; tiles no shape touches are skipped, and within a tile only
-    the blocks of ``block_size`` pixels that a shape touches are averaged and composited.
+    cover whole pixels, are never supersampled. Large areas are drawn tile by tile, so the memory a layer
+    takes does not grow with the image; tiles no shape touches are skipped, and within a tile only the blocks of
+    pixels that a shape touches are averaged and composited.
 
     Attributes
     ----------
     supersampling : int
         Layer pixels per image pixel along each axis; 1 draws hard edges, 4 gives 17 coverage levels per edge pixel.
         Time and memory grow with its square.
-    tile_size : int
-        Side in image pixels of the largest area drawn on one layer.
-    block_size : int
-        Side in image pixels of the blocks of a tile averaged and composited as a whole; smaller blocks follow
-        sparse shapes more closely at a higher cost per block. It never changes the result.
 
     Raises
     ------
     ValueError
-        If ``supersampling`` is not in ``[1, 16]``, or ``tile_size`` or ``block_size`` is not positive.
+        If ``supersampling`` is not in ``[1, 16]``.
     """
 
     supersampling: int = 4
-    tile_size: int = 512
-    block_size: int = 64
 
     def __post_init__(self) -> None:
         if not 1 <= self.supersampling <= 16:
             raise ValueError(f"supersampling must be in [1, 16]. got {self.supersampling}")
-        if self.tile_size < 1 or self.block_size < 1:
-            raise ValueError(f"tile_size and block_size must be positive. got {self.tile_size}, {self.block_size}")
 
     @override
     def _draw(self, target: UInt8Array, primitives: Sequence[Primitive], region: PixelRegion, opacity: float) -> None:
@@ -68,16 +69,16 @@ class PillowDrawer(Drawer):
         scale: int = 1 if is_pixel_exact else self.supersampling
         primitive_regions: list[PixelRegion | None] = [primitive.region() for primitive in primitives]
         item_regions: Int64Array = np.concatenate([primitive.item_regions() for primitive in primitives])
-        for y_start in range(region.y_start, region.y_stop, self.tile_size):
-            for x_start in range(region.x_start, region.x_stop, self.tile_size):
+        for y_start in range(region.y_start, region.y_stop, _TILE_SIZE):
+            for x_start in range(region.x_start, region.x_stop, _TILE_SIZE):
                 tile: PixelRegion = PixelRegion(
                     x_start=x_start,
                     y_start=y_start,
-                    x_stop=min(x_start + self.tile_size, region.x_stop),
-                    y_stop=min(y_start + self.tile_size, region.y_stop),
+                    x_stop=min(x_start + _TILE_SIZE, region.x_stop),
+                    y_stop=min(y_start + _TILE_SIZE, region.y_stop),
                 )
                 # Shapes only cover pixels inside their own regions, so blocks no region reaches stay untouched.
-                grid: TileGrid = TileGrid(width=tile.width, height=tile.height, tile_size=self.block_size)
+                grid: TileGrid = TileGrid(width=tile.width, height=tile.height, tile_size=_BLOCK_SIZE)
                 offset: Int64Array = np.array([tile.x_start, tile.y_start] * 2, dtype=np.int64)
                 blocks: list[PixelRegion] = grid.regions(grid.tiles_of_regions(item_regions - offset))
                 touching: list[Primitive] = [

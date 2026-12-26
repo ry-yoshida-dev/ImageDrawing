@@ -104,5 +104,28 @@ class AlphaCompositor:
         target[is_selected] = AlphaCompositor._to_uint8(mixed)
 
     @staticmethod
+    def blend_masks(target: UInt8Array, masks: BoolArray, colors: UInt8Array, opacity: float) -> None:
+        """
+        Mix one color per mask into the target, mask after mask, rounding once at the end.
+
+        Parameters
+        ----------
+        target : UInt8Array
+            Image updated in place, shape (H, W, 3).
+        masks : BoolArray
+            Pixels each color is mixed into, in order, shape (N, H, W).
+        colors : UInt8Array
+            Color of each mask, shape (N, 3).
+        opacity : float
+            Weight of each color in ``[0, 1]`` over what the masks before it left.
+        """
+        is_covered: BoolArray = masks.any(axis=0)
+        mixed: Float64Array = target[is_covered].astype(np.float64)
+        for mask, color in zip(masks, colors, strict=True):
+            is_selected: BoolArray = mask[is_covered]
+            mixed[is_selected] = mixed[is_selected] * (1.0 - opacity) + color * opacity
+        target[is_covered] = AlphaCompositor._to_uint8(mixed)
+
+    @staticmethod
     def _to_uint8(values: Float64Array) -> UInt8Array:
         return np.rint(values).clip(0, 255).astype(np.uint8)

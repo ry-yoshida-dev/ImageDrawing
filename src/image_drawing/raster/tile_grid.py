@@ -46,28 +46,6 @@ class TileGrid:
         """
         return (-(-self.height // self.tile_size), -(-self.width // self.tile_size))
 
-    def empty(self) -> BoolArray:
-        """
-        Create a selection of no tile.
-
-        Returns
-        -------
-        BoolArray
-            False for every tile, shape :attr:`shape`.
-        """
-        return np.zeros(self.shape, dtype=np.bool_)
-
-    def full(self) -> BoolArray:
-        """
-        Create a selection of every tile.
-
-        Returns
-        -------
-        BoolArray
-            True for every tile, shape :attr:`shape`.
-        """
-        return np.ones(self.shape, dtype=np.bool_)
-
     def tiles_of_regions(self, regions: Int64Array) -> BoolArray:
         """
         Select the tiles that pixel regions overlap.
@@ -97,25 +75,6 @@ class TileGrid:
         np.add.at(counts, (row_stops, column_starts), -1)
         np.add.at(counts, (row_stops, column_stops), 1)
         return counts.cumsum(axis=0).cumsum(axis=1)[:rows, :columns] > 0
-
-    def tiles_of_mask(self, mask: BoolArray) -> BoolArray:
-        """
-        Select the tiles holding a selected pixel.
-
-        Parameters
-        ----------
-        mask : BoolArray
-            Selected pixels, shape (height, width).
-
-        Returns
-        -------
-        BoolArray
-            Whether each tile holds a selected pixel, shape :attr:`shape`.
-        """
-        rows, columns = self.shape
-        padded: BoolArray = np.zeros((rows * self.tile_size, columns * self.tile_size), dtype=np.bool_)
-        padded[: self.height, : self.width] = mask
-        return padded.reshape(rows, self.tile_size, columns, self.tile_size).any(axis=(1, 3))
 
     def regions(self, tiles: BoolArray) -> list[PixelRegion]:
         """

@@ -5,6 +5,33 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+### Added
+
+- `MaskStyle.is_overlap_blended` blends each mask of a `Canvas.draw_masks` call over the ones before it, so nested or
+  overlapping regions all stay visible; by default the last mask covering a pixel still replaces the others.
+
+### Changed
+
+- **Breaking:** `FreeTypeTextRasterizer` is the only text rasterizer. It no longer derives from an abstract class, and
+  builds directly from a YAML or Hydra section (`{size: 20, font_path: /fonts/font.ttc}`), as `font_path` also takes a
+  string. `LabelStyle.rasterizer` and `LabelStyleConfig.rasterizer` hold one.
+- `Canvas.layer` copies the whole image and mixes it back once; its results are unchanged.
+
+### Removed
+
+- **Breaking:** `Canvas.blend_image`.
+- **Breaking:** `BoxAnchor`; label boxes with `Canvas.draw_box_labels` and `LabelPosition`.
+- **Breaking:** The `tile_size` argument of `Canvas.layer`, and `LayerBuffer`, `TileGrid.empty`, `TileGrid.full`,
+  `TileGrid.tiles_of_mask` and `PixelRegion.from_bounds` in `image_drawing.raster`.
+- **Breaking:** `HersheyTextRasterizer`, `HersheyFontFace`, `TextRasterizerKind`, `TextRasterizerConfig`,
+  `TextRasterizer` with its `nominal_size`, and the `text/hershey` preset. Rasterizer sections no longer take `kind`,
+  `hershey` or `is_freetype_fallback`.
+- **Breaking:** `OpenCVLineType` and `OpenCVDrawer.line_type`; OpenCV drawing is always anti-aliased.
+- **Breaking:** The `tile_size` and `block_size` settings of `PillowDrawer` and `block_size` of `OpenCVDrawer`, now
+  fixed. `OpenCVDrawer` has no settings left, so `DrawerConfig.opencv` is gone too.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

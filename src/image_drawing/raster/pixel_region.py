@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -30,32 +29,10 @@ class PixelRegion:
     x_stop: int
     y_stop: int
 
-    @classmethod
-    def from_bounds(cls, x_min: float, y_min: float, x_max: float, y_max: float) -> PixelRegion:
-        """
-        Pixels a shape may touch, including its anti-aliased fringe.
-
-        Parameters
-        ----------
-        x_min, y_min, x_max, y_max : float
-            Extent of the shape in pixel-center coordinates.
-
-        Returns
-        -------
-        PixelRegion
-            Region with one pixel of margin on every side.
-        """
-        return cls(
-            x_start=math.floor(x_min) - 1,
-            y_start=math.floor(y_min) - 1,
-            x_stop=math.ceil(x_max) + 2,
-            y_stop=math.ceil(y_max) + 2,
-        )
-
     @staticmethod
     def bounds_array(lower: Float64Array, upper: Float64Array) -> Int64Array:
         """
-        Pixels each of several shapes may touch, as :meth:`from_bounds` computes them for one shape.
+        Pixels each of several shapes may touch, including their anti-aliased fringes.
 
         Parameters
         ----------

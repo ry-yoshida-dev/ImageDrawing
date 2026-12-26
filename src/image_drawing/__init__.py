@@ -1,9 +1,9 @@
-from .backends import Drawer, OpenCVDrawer, OpenCVLineType, PillowDrawer
+from .backends import Drawer, OpenCVDrawer, PillowDrawer
 from .canvas import Canvas
 from .drawer_config import DrawerConfig
 from .drawing_backend import DrawingBackend
 from .images import ChannelOrder
-from .layout import BoxAnchor, LabelLayout
+from .layout import LabelLayout
 from .styles import (
     BoxLabelPlacement,
     BoxShape,
@@ -24,19 +24,10 @@ from .styles import (
     StrokeAlignment,
     VerticalAlignment,
 )
-from .text import (
-    FreeTypeTextRasterizer,
-    HersheyFontFace,
-    HersheyTextRasterizer,
-    TextBitmap,
-    TextRasterizer,
-    TextRasterizerConfig,
-    TextRasterizerKind,
-)
+from .text import FreeTypeTextRasterizer, TextBitmap
 from .types import Colors
 
 __all__ = [
-    "BoxAnchor",
     "BoxLabelPlacement",
     "BoxShape",
     "BoxStyle",
@@ -47,8 +38,6 @@ __all__ = [
     "DrawerConfig",
     "DrawingBackend",
     "FreeTypeTextRasterizer",
-    "HersheyFontFace",
-    "HersheyTextRasterizer",
     "HorizontalAlignment",
     "LabelLayout",
     "LabelOverlapAvoidance",
@@ -62,14 +51,10 @@ __all__ = [
     "LineStyle",
     "MaskStyle",
     "OpenCVDrawer",
-    "OpenCVLineType",
     "PillowDrawer",
     "PointStyle",
     "PolygonStyle",
     "StrokeAlignment",
     "TextBitmap",
-    "TextRasterizer",
-    "TextRasterizerConfig",
-    "TextRasterizerKind",
     "VerticalAlignment",
 ]

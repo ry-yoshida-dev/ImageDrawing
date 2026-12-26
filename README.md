@@ -3,10 +3,11 @@
 ## Overview
 
 `image_drawing` overlays inference results on images through one interface: points, line segments, polylines, boxes,
-text labels on plates, polygons, binary masks and whole-image blends, each batched with a typed style and optional
-per-item colors, radii, thicknesses or opacities. Boxes are full outlines or corner brackets. Two backends draw with the same geometry, so switching between them changes
-only anti-aliasing details; labels, boxes and masks come out identical. Drawing cost follows the drawn area, not the
-image size: translucent calls and layers copy and mix only the pixel blocks their shapes touch.
+text labels on plates, polygons and binary masks, each batched with a typed style and optional per-item colors, radii,
+thicknesses or opacities. Boxes are full outlines or corner brackets. Two backends draw with the same geometry, so
+switching between them changes only anti-aliasing details; labels, boxes and masks come out identical. The cost of a
+call follows the drawn area, not the image size: translucent calls copy and mix only the pixel blocks their shapes
+touch.
 
 Box labels pick one of several positions around their box (above, inside, below; left or right) so that they stay
 inside the image and clear of each other and of labels drawn earlier, in priority order (`LabelOverlapAvoidance`:
@@ -17,11 +18,10 @@ together in one priority order.
 | Backend | Anti-aliasing | Strength |
 | --- | --- | --- |
 | `PillowDrawer` (default) | Supersampling, configurable | Pure Pillow rasterization |
-| `OpenCVDrawer` | Native, configurable line type | Speed |
+| `OpenCVDrawer` | Native | Speed |
 
 Text is rasterized independently of the backend: `FreeTypeTextRasterizer` renders any script the font covers
-(Japanese needs a CJK font file), and `HersheyTextRasterizer` uses OpenCV's ASCII-only stroke fonts, rejecting other
-text unless a fallback rasterizer is set. Integer coordinates are pixel centers and both box edges are inclusive;
+(Japanese needs a CJK font file). Integer coordinates are pixel centers and both box edges are inclusive;
 the full geometry rules are documented on [`Drawer`](src/image_drawing/backends/drawer.py).
 
 ## Installation
@@ -69,13 +69,13 @@ drawing = canvas.render()  # a new BGR array; frame is unchanged
 
 PIL images work the same way and render back to PIL images: `Canvas.open(pil_image).draw_points(points).render()`.
 
-The point, line, box, polygon and mask styles build from YAML or Hydra sections directly with `DataclassInitializer` or
-`DictConfigHandler`; colors are written as `{value: '#rrggbb'}`. The label style, text rasterizer and backend, which
-choose among implementations, build through `LabelStyleConfig`, `TextRasterizerConfig` and `DrawerConfig`.
+The point, line, box, polygon and mask styles and the text rasterizer build from YAML or Hydra sections directly with
+`DataclassInitializer` or `DictConfigHandler`; colors are written as `{value: '#rrggbb'}`. The label style builds through
+`LabelStyleConfig` and the backend through `DrawerConfig`.
 
 ```yaml
 drawing:
-  drawer: {backend: opencv, opencv: {block_size: 32}}
+  drawer: {backend: opencv}
   boxes: {thickness: 3, fill_opacity: 0.15}
   label:
     rasterizer: {size: 20, font_path: /fonts/NotoSansCJK-Bold.ttc}

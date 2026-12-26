@@ -2,3 +2,4 @@ color:
   value: '#00ff00'
 opacity: 0.5
 outline_thickness: 0
+is_overlap_blended: false

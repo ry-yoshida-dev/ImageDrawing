@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from array_type import BoolArray, UInt8Array
+from array_type import UInt8Array
 from color.container import Hex
 from conftest import blank
 
@@ -63,27 +63,3 @@ def test_layer_rejects_invalid_opacity(drawer: Drawer) -> None:
     canvas = Canvas.open(blank(4, 4), channel_order=ChannelOrder.RGB, drawer=drawer)
     with pytest.raises(ValueError, match="opacity"), canvas.layer(1.5):
         pass
-
-
-def test_blend_image_with_mask_and_channel_order(drawer: Drawer) -> None:
-    overlay: UInt8Array = np.zeros((10, 10, 3), dtype=np.uint8)
-    overlay[:, :, 2] = 200
-    mask: BoolArray = np.zeros((10, 10), dtype=np.bool_)
-    mask[:5] = True
-    rendered = (
-        Canvas.open(blank(10, 10), channel_order=ChannelOrder.RGB, drawer=drawer)
-        .blend_image(overlay, channel_order=ChannelOrder.BGR, opacity=0.5, mask=mask)
-        .render()
-    )
-    np.testing.assert_array_equal(rendered[0, 0], [100, 0, 0])
-    np.testing.assert_array_equal(rendered[9, 9], [0, 0, 0])
-
-
-def test_blend_image_validation(drawer: Drawer) -> None:
-    canvas = Canvas.open(blank(10, 10), channel_order=ChannelOrder.RGB, drawer=drawer)
-    with pytest.raises(ValueError, match="overlay must have shape"):
-        canvas.blend_image(blank(5, 5), channel_order=ChannelOrder.RGB, opacity=0.5)
-    with pytest.raises(ValueError, match="opacity"):
-        canvas.blend_image(blank(10, 10), channel_order=ChannelOrder.RGB, opacity=2.0)
-    with pytest.raises(TypeError, match="mask must be boolean"):
-        canvas.blend_image(blank(10, 10), channel_order=ChannelOrder.RGB, opacity=0.5, mask=np.ones((10, 10)))

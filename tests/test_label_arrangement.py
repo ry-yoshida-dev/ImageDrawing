@@ -10,7 +10,6 @@ from image_drawing import (
     Canvas,
     ChannelOrder,
     Drawer,
-    HersheyTextRasterizer,
     LabelLayout,
     LabelOverlapAvoidance,
     LabelPlacement,
@@ -150,7 +149,7 @@ def test_invalid_arrangement_inputs_are_rejected() -> None:
 
 
 def test_box_labels_on_a_canvas_avoid_each_other_and_earlier_labels(drawer: Drawer) -> None:
-    style = LabelStyle(rasterizer=HersheyTextRasterizer(), plate=LabelPlateStyle(color=Hex(value="#ff0000")))
+    style = LabelStyle(plate=LabelPlateStyle(color=Hex(value="#ff0000")))
     canvas = Canvas.open(blank(120, 160), channel_order=ChannelOrder.RGB, drawer=drawer)
     canvas.draw_box_labels(["one", "two"], [[40, 60, 120, 110], [42, 61, 125, 112]], style)
     canvas.draw_box_labels(["three"], [[41, 62, 126, 113]], style)
@@ -175,15 +174,17 @@ def test_box_labels_skip_empty_texts_and_validate_inputs(drawer: Drawer) -> None
 
 
 def test_contrast_text_color_follows_each_plate(drawer: Drawer) -> None:
-    style = LabelStyle(rasterizer=HersheyTextRasterizer(), contrast_text_color=ReadableTextColor())
+    style = LabelStyle(contrast_text_color=ReadableTextColor())
     plates: UInt8Array = np.array([[255, 220, 0], [20, 40, 200]], dtype=np.uint8)
     for channel_order in ChannelOrder:
         canvas = Canvas.open(blank(60, 120), channel_order=channel_order, drawer=drawer)
         canvas.draw_box_labels(["Mg", "Mg"], [[5, 20, 50, 50], [65, 20, 110, 50]], style, plate_colors=plates)
         rendered: UInt8Array = canvas.render()
         rgb: UInt8Array = rendered if channel_order is ChannelOrder.RGB else rendered[:, :, ::-1]
-        left = {tuple(pixel) for pixel in rgb[8:20, 5:50].reshape(-1, 3).tolist()}
-        right = {tuple(pixel) for pixel in rgb[8:20, 65:110].reshape(-1, 3).tolist()}
+        left, right = (
+            {tuple(pixel) for pixel in rgb[y_min : y_max + 1, x_min : x_max + 1].reshape(-1, 3).tolist()}
+            for x_min, y_min, x_max, y_max in canvas.label_plates.tolist()
+        )
         assert (20, 20, 24) in left and (255, 255, 255) not in left
         assert (255, 255, 255) in right and (20, 20, 24) not in right
 

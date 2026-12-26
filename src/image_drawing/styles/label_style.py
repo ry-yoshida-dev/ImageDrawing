@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from color import ReadableTextColor
 
-from ..text import FreeTypeTextRasterizer, TextRasterizer
+from ..text import FreeTypeTextRasterizer
 from .box_label_placement import BoxLabelPlacement
 from .label_placement import LabelPlacement
 from .label_plate_style import LabelPlateStyle
@@ -16,7 +16,7 @@ class LabelStyle:
 
     Attributes
     ----------
-    rasterizer : TextRasterizer
+    rasterizer : FreeTypeTextRasterizer
         Font and text renderer; text looks the same in every backend.
     text : LabelTextStyle
         Text color and glyph outline.
@@ -31,7 +31,7 @@ class LabelStyle:
         labels without a text color of their own, or None to use ``text.color``.
     """
 
-    rasterizer: TextRasterizer = FreeTypeTextRasterizer()
+    rasterizer: FreeTypeTextRasterizer = FreeTypeTextRasterizer()
     text: LabelTextStyle = LabelTextStyle()
     plate: LabelPlateStyle = LabelPlateStyle()
     placement: LabelPlacement = LabelPlacement()

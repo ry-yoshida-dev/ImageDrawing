@@ -10,7 +10,6 @@ from image_drawing import (
     DrawerConfig,
     DrawingBackend,
     FreeTypeTextRasterizer,
-    HersheyTextRasterizer,
     LabelStyle,
     LabelStyleConfig,
     LineStyle,
@@ -19,8 +18,6 @@ from image_drawing import (
     PillowDrawer,
     PointStyle,
     PolygonStyle,
-    TextRasterizerConfig,
-    TextRasterizerKind,
 )
 
 _CONFIG: Traversable = files("image_drawing") / "config"
@@ -32,8 +29,7 @@ _EXPECTED: dict[str, object] = {
     "styles/polygon": PolygonStyle(),
     "styles/mask": MaskStyle(),
     "styles/label": LabelStyleConfig(),
-    "text/freetype": TextRasterizerConfig(),
-    "text/hershey": TextRasterizerConfig(kind=TextRasterizerKind.HERSHEY),
+    "text/freetype": FreeTypeTextRasterizer(),
     "drawer/pillow": DrawerConfig(),
     "drawer/opencv": DrawerConfig(backend=DrawingBackend.OPENCV),
 }
@@ -65,8 +61,5 @@ def test_presets_hold_the_defaults(name: str) -> None:
 def test_presets_build_the_runtime_defaults() -> None:
     label: LabelStyle = DataclassInitializer.build(LabelStyleConfig, _load("styles/label")).build()
     assert label == LabelStyle()
-    assert DataclassInitializer.build(TextRasterizerConfig, _load("text/freetype")).build() == FreeTypeTextRasterizer()
-    hershey = DataclassInitializer.build(TextRasterizerConfig, _load("text/hershey")).build()
-    assert hershey == HersheyTextRasterizer()
     assert DataclassInitializer.build(DrawerConfig, _load("drawer/pillow")).build() == PillowDrawer()
     assert DataclassInitializer.build(DrawerConfig, _load("drawer/opencv")).build() == OpenCVDrawer()

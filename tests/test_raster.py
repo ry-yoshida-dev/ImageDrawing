@@ -13,8 +13,9 @@ def test_pixel_grid_rounds_halves_up() -> None:
 
 
 def test_pixel_region_bounds_union_and_clip() -> None:
-    region = PixelRegion.from_bounds(2.2, 3.0, 5.5, 7.9)
-    assert region == PixelRegion(1, 2, 8, 10)
+    bounds = PixelRegion.bounds_array(np.array([[2.2, 3.0]]), np.array([[5.5, 7.9]]))
+    region = PixelRegion(1, 2, 8, 10)
+    assert PixelRegion.enclosing(bounds) == region
     assert region.union(PixelRegion(0, 5, 3, 20)) == PixelRegion(0, 2, 8, 20)
     assert PixelRegion(-5, -5, 3, 4).clipped(width=2, height=10) == PixelRegion(0, 0, 2, 4)
     assert PixelRegion(20, 20, 30, 30).clipped(width=10, height=10).is_empty

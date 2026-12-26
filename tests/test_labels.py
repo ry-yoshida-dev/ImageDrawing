@@ -7,13 +7,10 @@ from color.container import Hex
 from conftest import blank
 
 from image_drawing import (
-    BoxAnchor,
     Canvas,
     ChannelOrder,
     Drawer,
     FreeTypeTextRasterizer,
-    HersheyFontFace,
-    HersheyTextRasterizer,
     HorizontalAlignment,
     LabelPlacement,
     LabelPlateStyle,
@@ -78,15 +75,6 @@ def test_alignments_and_margin(
 ) -> None:
     placement = LabelPlacement(horizontal=horizontal, vertical=vertical, margin=2)
     assert _plates([[30, 30]], placement) == [expected]
-
-
-def test_box_anchor_points() -> None:
-    boxes = [[10, 20, 30, 60]]
-    assert BoxAnchor.TOP_LEFT.points(boxes).tolist() == [[10, 20]]
-    assert BoxAnchor.CENTER.points(boxes).tolist() == [[20, 40]]
-    assert BoxAnchor.BOTTOM_RIGHT.points(boxes).tolist() == [[30, 60]]
-    with pytest.raises(ValueError, match=r"shape \(N, 4\)"):
-        BoxAnchor.TOP_LEFT.points([[1, 2]])
 
 
 def test_labels_are_identical_across_backends() -> None:
@@ -171,23 +159,6 @@ def test_freetype_renders_non_ascii_latin_with_default_font() -> None:
 def test_freetype_rejects_missing_font_file() -> None:
     with pytest.raises(FileNotFoundError):
         FreeTypeTextRasterizer(font_path=Path("/nonexistent/font.ttf"))
-
-
-def test_hershey_bitmaps_share_line_height() -> None:
-    rasterizer = HersheyTextRasterizer(height=14, face=HersheyFontFace.DUPLEX)
-    assert rasterizer.rasterize("ace").height == rasterizer.rasterize("Agjy").height
-    assert int(rasterizer.rasterize("A").fill.max()) == 255
-
-
-def test_hershey_rejects_non_ascii_without_fallback() -> None:
-    with pytest.raises(ValueError, match="ASCII only"):
-        HersheyTextRasterizer().rasterize("人物")
-
-
-def test_hershey_hands_non_ascii_to_fallback() -> None:
-    fallback = FreeTypeTextRasterizer(size=14)
-    rasterizer = HersheyTextRasterizer(non_ascii_fallback=fallback)
-    np.testing.assert_array_equal(rasterizer.rasterize("café").fill, fallback.rasterize("café").fill)
 
 
 @pytest.mark.parametrize(

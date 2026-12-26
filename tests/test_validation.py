@@ -9,7 +9,6 @@ from image_drawing import (
     ChannelOrder,
     Drawer,
     FreeTypeTextRasterizer,
-    HersheyTextRasterizer,
     LabelPlacement,
     LabelPlateStyle,
     LabelTextStyle,
@@ -46,11 +45,8 @@ WHITE = Hex(value="#ffffff")
         lambda: LabelPlacement(margin=-1),
         lambda: FreeTypeTextRasterizer(size=0),
         lambda: FreeTypeTextRasterizer(font_index=-1),
-        lambda: HersheyTextRasterizer(height=0),
-        lambda: HersheyTextRasterizer(thickness=0),
         lambda: PillowDrawer(supersampling=0),
         lambda: PillowDrawer(supersampling=17),
-        lambda: PillowDrawer(tile_size=0),
     ],
 )
 def test_invalid_settings_are_rejected(build: object) -> None:

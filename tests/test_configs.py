@@ -1,13 +1,16 @@
 import dataclasses
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 import pytest
 from color import ColorContainer, ReadableTextColor
 from color.container import Hex
 from dataclass_initializer import DataclassInitializer
 from dictconfig_handler import DictConfigHandler
 from omegaconf import DictConfig, OmegaConf
+from PIL.ImageFont import FreeTypeFont
 
 from image_drawing import (
     BoxLabelPlacement,
@@ -15,8 +18,6 @@ from image_drawing import (
     BoxStyle,
     DrawerConfig,
     FreeTypeTextRasterizer,
-    HersheyFontFace,
-    HersheyTextRasterizer,
     LabelOverlapAvoidance,
     LabelPlacement,
     LabelPlateStyle,
@@ -27,20 +28,18 @@ from image_drawing import (
     LineStyle,
     MaskStyle,
     OpenCVDrawer,
-    OpenCVLineType,
     PillowDrawer,
     PointStyle,
     PolygonStyle,
     StrokeAlignment,
-    TextRasterizerConfig,
     VerticalAlignment,
 )
 
 _YAML = """
 drawing:
   drawer:
-    backend: opencv
-    opencv: {line_type: eight_connected, block_size: 16}
+    backend: pillow
+    pillow: {supersampling: 2}
   points: {color: {value: '#FF0000'}, radius: 4.5, border_color: {value: '#ffffff'}, border_thickness: 1}
   lines: {thickness: 3, opacity: 0.8}
   boxes:
@@ -49,7 +48,7 @@ drawing:
   polygons: {thickness: 0}
   masks: {color: {value: '#00ffff'}, outline_thickness: 1}
   labels:
-    rasterizer: {kind: hershey, hershey: {height: 14, face: duplex}, is_freetype_fallback: true}
+    rasterizer: {size: 14, font_index: 0}
     is_text_color_by_contrast: true
     contrast_text_color: {dark: {value: '#000000'}, minimum_light_contrast: 4.5}
     text: {outline_width: 1}
@@ -82,7 +81,6 @@ def _normalized(value: object) -> object:
     ("build", "default"),
     [
         (lambda: LabelStyleConfig().build(), LabelStyle()),
-        (lambda: TextRasterizerConfig().build(), FreeTypeTextRasterizer()),
         (lambda: DrawerConfig().build(), PillowDrawer()),
     ],
 )
@@ -109,14 +107,13 @@ def test_styles_build_from_a_hydra_yaml_section() -> None:
 
 def test_drawer_builds_from_a_hydra_yaml_section() -> None:
     drawer = _handler().build_dataclass(DrawerConfig, "drawing.drawer").build()
-    assert drawer == OpenCVDrawer(line_type=OpenCVLineType.EIGHT_CONNECTED, block_size=16)
+    assert drawer == PillowDrawer(supersampling=2)
+    assert DataclassInitializer.build(DrawerConfig, {"backend": "opencv"}).build() == OpenCVDrawer()
 
 
 def test_label_style_builds_from_a_hydra_yaml_section() -> None:
     style = _handler().build_dataclass(LabelStyleConfig, "drawing.labels").build()
-    assert isinstance(style.rasterizer, HersheyTextRasterizer)
-    assert (style.rasterizer.height, style.rasterizer.face) == (14, HersheyFontFace.DUPLEX)
-    assert style.rasterizer.non_ascii_fallback == FreeTypeTextRasterizer()
+    assert style.rasterizer == FreeTypeTextRasterizer(size=14)
     assert style.contrast_text_color is not None
     assert style.contrast_text_color == ReadableTextColor(dark=Hex(value="#000000"), minimum_light_contrast=4.5)
     assert style.text == LabelTextStyle(outline_width=1)
@@ -139,8 +136,16 @@ def test_label_style_builds_from_a_hydra_yaml_section() -> None:
 
 
 def test_freetype_font_path_is_a_string_in_configs(tmp_path: Path) -> None:
+    font: FreeTypeFont = FreeTypeTextRasterizer().font
+    assert isinstance(font.path, BytesIO)
+    path: Path = tmp_path / "font.ttf"
+    path.write_bytes(font.path.getvalue())
+    rasterizer = DataclassInitializer.build(FreeTypeTextRasterizer, {"font_path": str(path), "size": 20})
+    assert rasterizer.font_path == str(path)
+    expected = FreeTypeTextRasterizer(size=20, font_path=path).rasterize("Ag")
+    np.testing.assert_array_equal(rasterizer.rasterize("Ag").fill, expected.fill)
     with pytest.raises(FileNotFoundError):
-        DataclassInitializer.build(TextRasterizerConfig, {"font_path": str(tmp_path / "missing.ttf")}).build()
+        DataclassInitializer.build(FreeTypeTextRasterizer, {"font_path": str(tmp_path / "missing.ttf")})
 
 
 def test_invalid_config_values_are_rejected() -> None:

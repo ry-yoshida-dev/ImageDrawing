@@ -7,7 +7,6 @@ from image_drawing import (
     Canvas,
     ChannelOrder,
     FreeTypeTextRasterizer,
-    HersheyTextRasterizer,
     LabelOverlapAvoidance,
     LabelPlateStyle,
     LabelStyle,
@@ -23,15 +22,6 @@ def test_resized_rasterizers_are_cached_and_keep_the_font() -> None:
     assert resized.rasterize("Ag").height > rasterizer.rasterize("Ag").height
     with pytest.raises(ValueError, match="positive"):
         _ = rasterizer.resized(0)
-
-
-def test_resized_hershey_scales_its_fallback() -> None:
-    hershey = HersheyTextRasterizer(height=10, non_ascii_fallback=FreeTypeTextRasterizer(size=14))
-    resized = hershey.resized(20)
-    assert isinstance(resized, HersheyTextRasterizer)
-    assert resized.height == 20
-    assert resized.non_ascii_fallback == FreeTypeTextRasterizer(size=28)
-    assert resized.nominal_size == 20
 
 
 def test_mixed_sizes_match_labels_drawn_with_each_size() -> None:

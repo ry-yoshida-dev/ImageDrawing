@@ -29,7 +29,7 @@ from image_drawing.primitives import (
     RingPrimitive,
     SegmentPrimitive,
 )
-from image_drawing.raster import AlphaCompositor, LayerBuffer, TileGrid
+from image_drawing.raster import AlphaCompositor, TileGrid
 
 type Scene = Callable[[Canvas[UInt8Array]], None]
 
@@ -45,7 +45,6 @@ def _scene(seed: int, height: int, width: int) -> Scene:
     masks: BoolArray = np.zeros((2, height, width), dtype=np.bool_)
     masks[0, : height // 3, : width // 4] = True
     masks[1, height // 2 :, width // 2 : width // 2 + 5] = True
-    overlay: UInt8Array = rng.integers(0, 256, (height, width, 3), dtype=np.uint8)
     white = Hex(value="#ffffff")
     thicknesses: Int64Array = rng.integers(1, 9, 12)
     radii = rng.uniform(0, 9, 12)
@@ -64,7 +63,6 @@ def _scene(seed: int, height: int, width: int) -> Scene:
             LabelStyle(plate=LabelPlateStyle(opacity=0.7), text=LabelTextStyle(outline_width=1)),
         )
         canvas.draw_box_labels(["box", "other"], boxes[:2], LabelStyle())
-        canvas.blend_image(overlay, channel_order=ChannelOrder.RGB, opacity=0.3, mask=masks[1])
 
     return draw
 
@@ -77,12 +75,11 @@ def _full_copy_layer(target: UInt8Array, drawer: Drawer, scene: Scene, opacity: 
 
 
 @pytest.mark.parametrize("seed", range(6))
-@pytest.mark.parametrize("tile_size", [1, 7, 64, 4096])
-def test_layer_matches_a_whole_image_copy(drawer: Drawer, seed: int, tile_size: int) -> None:
+def test_layer_matches_a_whole_image_copy(drawer: Drawer, seed: int) -> None:
     image: UInt8Array = np.random.default_rng(seed).integers(0, 256, (61, 83, 3), dtype=np.uint8)
     scene: Scene = _scene(seed, 61, 83)
     canvas = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=drawer)
-    with canvas.layer(0.55, tile_size=tile_size) as layer:
+    with canvas.layer(0.55) as layer:
         scene(layer)
     reference: UInt8Array = image.copy()
     _full_copy_layer(reference, drawer, scene, 0.55)
@@ -97,17 +94,17 @@ def test_nested_layers_and_layer_render_match_whole_image_copies(drawer: Drawer)
         canvas.draw_segments([[3, 4]], [[40, 30]], LineStyle(thickness=5))
 
     canvas = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=drawer)
-    with canvas.layer(0.7, tile_size=8) as layer:
+    with canvas.layer(0.7) as layer:
         outer(layer)
-        with layer.layer(0.4, tile_size=8) as nested:
+        with layer.layer(0.4) as nested:
             inner(nested)
         whole: UInt8Array = layer.render()
 
     def outer_reference(layer_canvas: Canvas[UInt8Array]) -> None:
         outer(layer_canvas)
+        # The canvas draws in place, so its rendering is the array it goes on drawing into.
         nested_target: UInt8Array = layer_canvas.render()
         _full_copy_layer(nested_target, drawer, inner, 0.4)
-        layer_canvas.blend_image(nested_target, channel_order=ChannelOrder.RGB, opacity=1.0)
         np.testing.assert_array_equal(whole, nested_target)
 
     reference: UInt8Array = image.copy()
@@ -115,31 +112,32 @@ def test_nested_layers_and_layer_render_match_whole_image_copies(drawer: Drawer)
     np.testing.assert_array_equal(canvas.render(), reference)
 
 
-def test_layer_leaves_untouched_tiles_alone(drawer: Drawer) -> None:
-    image: UInt8Array = np.full((300, 300, 3), 90, dtype=np.uint8)
-    canvas = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=drawer, is_in_place=True)
-    with canvas.layer(0.5, tile_size=32) as layer:
+def test_layer_keeps_undrawn_pixels_exact(drawer: Drawer) -> None:
+    image: UInt8Array = np.random.default_rng(4).integers(0, 256, (300, 300, 3), dtype=np.uint8)
+    canvas = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=drawer)
+    with canvas.layer(0.35) as layer:
         layer.draw_points([[10, 10]], PointStyle(radius=3))
-        image[200:, 200:] = 0  # tiles the layer does not touch are neither copied nor mixed back
-    assert int(image[200:, 200:].sum()) == 0
-    np.testing.assert_array_equal(image[100:200, 100:200], np.full((100, 100, 3), 90))
-    assert int(image[10, 10, 0]) != 90
+    rendered: UInt8Array = canvas.render()
+    np.testing.assert_array_equal(rendered[20:], image[20:])
+    np.testing.assert_array_equal(rendered[:20, 20:], image[:20, 20:])
+    assert not np.array_equal(rendered[10, 10], image[10, 10])
 
 
 @pytest.mark.parametrize("block_size", [1, 5, 64, 100000])
-def test_block_size_never_changes_the_result(block_size: int) -> None:
+@pytest.mark.parametrize("tile_size", [16, 512])
+def test_block_size_never_changes_the_result(
+    drawer: Drawer, monkeypatch: pytest.MonkeyPatch, tile_size: int, block_size: int
+) -> None:
     scene: Scene = _scene(3, 90, 140)
     image: UInt8Array = np.random.default_rng(3).integers(0, 256, (90, 140, 3), dtype=np.uint8)
-    for default, configured in (
-        (PillowDrawer(), PillowDrawer(block_size=block_size)),
-        (PillowDrawer(tile_size=16), PillowDrawer(tile_size=16, block_size=block_size)),
-        (OpenCVDrawer(), OpenCVDrawer(block_size=block_size)),
-    ):
-        expected = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=default)
-        actual = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=configured)
-        scene(expected)
-        scene(actual)
-        np.testing.assert_array_equal(actual.render(), expected.render())
+    monkeypatch.setattr("image_drawing.backends.drawers.pillow._TILE_SIZE", tile_size)
+    expected = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=drawer)
+    scene(expected)
+    monkeypatch.setattr("image_drawing.backends.drawers.pillow._BLOCK_SIZE", block_size)
+    monkeypatch.setattr("image_drawing.backends.drawers.opencv._BLOCK_SIZE", block_size)
+    actual = Canvas.open(image, channel_order=ChannelOrder.RGB, drawer=drawer)
+    scene(actual)
+    np.testing.assert_array_equal(actual.render(), expected.render())
 
 
 def _primitives(rng: np.random.Generator) -> list[Primitive]:
@@ -161,7 +159,7 @@ def _primitives(rng: np.random.Generator) -> list[Primitive]:
 
 @pytest.mark.parametrize("seed", range(20))
 def test_shapes_stay_inside_their_item_regions(drawer: Drawer, seed: int) -> None:
-    # Layers and translucent calls only copy and mix the blocks these regions reach, so this is what keeps them exact.
+    # Translucent calls only copy and mix the blocks these regions reach, so this is what keeps them exact.
     for primitive in _primitives(np.random.default_rng(seed)):
         target: UInt8Array = np.zeros((100, 100, 3), dtype=np.uint8)
         drawer.draw(target, [primitive], 1.0)
@@ -203,26 +201,9 @@ def test_tile_grid_selects_overlapped_tiles_and_covers_them_exactly() -> None:
     expected[0, 0] = True
     expected[1, 2:5] = True
     np.testing.assert_array_equal(tiles, expected)
-    mask: BoolArray = np.zeros((30, 50), dtype=np.bool_)
-    mask[29, 49] = True
-    np.testing.assert_array_equal(np.flatnonzero(grid.tiles_of_mask(mask)), [14])
     selection: BoolArray = np.random.default_rng(0).random((3, 5)) < 0.5
     covered: Int64Array = np.zeros((30, 50), dtype=np.int64)
     for region in grid.regions(selection):
         covered[region.slices] += 1
     np.testing.assert_array_equal(covered, np.kron(selection, np.ones((10, 10)))[:30, :50])
     assert len(grid.regions(np.ones((3, 5), dtype=np.bool_))) == 1
-
-
-def test_layer_buffer_copies_and_mixes_only_prepared_tiles() -> None:
-    source: UInt8Array = np.full((20, 20, 3), 100, dtype=np.uint8)
-    layer = LayerBuffer(source, tile_size=10)
-    layer.prepare_regions(np.array([[0, 0, 3, 3]]))
-    np.testing.assert_array_equal(layer.buffer[:10, :10], source[:10, :10])
-    layer.buffer[:10, :10] = 200
-    layer.buffer[10:, 10:] = 0  # never prepared, so never mixed back
-    layer.composite(0.5)
-    np.testing.assert_array_equal(source[0, 0], [150, 150, 150])
-    np.testing.assert_array_equal(source[15, 15], [100, 100, 100])
-    with pytest.raises(ValueError, match="parent"):
-        LayerBuffer(source, tile_size=10, parent=layer)
