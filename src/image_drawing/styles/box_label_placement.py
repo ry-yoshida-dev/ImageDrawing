@@ -1,19 +1,7 @@
 from dataclasses import dataclass
 
 from .label_overlap_avoidance import LabelOverlapAvoidance
-from .label_position import LabelPosition
-
-DEFAULT_LABEL_POSITIONS: tuple[LabelPosition, ...] = (
-    LabelPosition.ABOVE_LEFT,
-    LabelPosition.INSIDE_TOP_LEFT,
-    LabelPosition.ABOVE_RIGHT,
-    LabelPosition.INSIDE_TOP_RIGHT,
-    LabelPosition.BELOW_LEFT,
-    LabelPosition.INSIDE_BOTTOM_LEFT,
-    LabelPosition.BELOW_RIGHT,
-    LabelPosition.INSIDE_BOTTOM_RIGHT,
-)
-"""Box label positions from the most to the least preferred: the top-left corner first, then the other corners."""
+from .label_position_ranks import LabelPositionRanks
 
 
 @dataclass(frozen=True)
@@ -21,15 +9,15 @@ class BoxLabelPlacement:
     """
     Where labels of boxes may go, and how they avoid each other and the image border.
 
-    Each label takes one of ``positions``. A position is ruled out when the plate would cover labels already
-    placed (by ``avoidance``) or leave the image; among the rest the first in ``positions`` wins. When every
+    Each label takes one of the positions ranked by ``ranks``. A position is ruled out when the plate would cover
+    labels already placed (by ``avoidance``) or leave the image; among the rest the best ranked wins. When every
     position covers something, the one covering the least area wins, and plates still leaving the image are shifted
     inside it when ``is_clamped``, a shifted position counting as worse than one that fits.
 
     Attributes
     ----------
-    positions : tuple[LabelPosition, ...]
-        Positions to choose from, the most preferred first.
+    ranks : LabelPositionRanks
+        Positions to choose from and their preference.
     avoidance : LabelOverlapAvoidance
         How labels avoid covering each other and labels drawn earlier on the same canvas.
     margin : int
@@ -42,16 +30,14 @@ class BoxLabelPlacement:
     Raises
     ------
     ValueError
-        If ``positions`` is empty or holds a position twice, or ``margin`` is negative.
+        If ``margin`` is negative.
     """
 
-    positions: tuple[LabelPosition, ...] = DEFAULT_LABEL_POSITIONS
+    ranks: LabelPositionRanks = LabelPositionRanks()
     avoidance: LabelOverlapAvoidance = LabelOverlapAvoidance.GREEDY
     margin: int = 0
     is_clamped: bool = True
 
     def __post_init__(self) -> None:
-        if not self.positions or len(set(self.positions)) != len(self.positions):
-            raise ValueError(f"positions must be non-empty and distinct. got {self.positions}")
         if self.margin < 0:
             raise ValueError(f"margin must not be negative. got {self.margin}")

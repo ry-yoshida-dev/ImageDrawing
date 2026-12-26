@@ -1,4 +1,3 @@
-from .box_label_placement import BoxLabelPlacementConfig
 from .box_style import BoxStyleConfig
 from .drawer import DrawerConfig
 from .label_style import LabelStyleConfig
@@ -10,7 +9,6 @@ from .text_rasterizer import TextRasterizerConfig
 from .text_rasterizer_kind import TextRasterizerKind
 
 __all__ = [
-    "BoxLabelPlacementConfig",
     "BoxStyleConfig",
     "DrawerConfig",
     "LabelStyleConfig",

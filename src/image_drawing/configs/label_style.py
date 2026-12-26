@@ -3,8 +3,7 @@ from dataclasses import dataclass
 from color import ReadableTextColorConfig
 from color.container import Hex
 
-from ..styles import LabelPlacement, LabelStyle
-from .box_label_placement import BoxLabelPlacementConfig
+from ..styles import BoxLabelPlacement, LabelPlacement, LabelStyle
 from .text_rasterizer import TextRasterizerConfig
 
 
@@ -39,8 +38,8 @@ class LabelStyleConfig:
         Pixels between the text and the top and bottom plate edges.
     placement : LabelPlacement
         Plate position around anchor points, written as a nested section of enum values, integers and booleans.
-    box_placement : BoxLabelPlacementConfig
-        Plate positions around boxes and overlap avoidance.
+    box_placement : BoxLabelPlacement
+        Plate positions around boxes and overlap avoidance, written as a nested section with a rank per position.
     """
 
     rasterizer: TextRasterizerConfig = TextRasterizerConfig()
@@ -54,7 +53,7 @@ class LabelStyleConfig:
     horizontal_padding: int = 4
     vertical_padding: int = 2
     placement: LabelPlacement = LabelPlacement()
-    box_placement: BoxLabelPlacementConfig = BoxLabelPlacementConfig()
+    box_placement: BoxLabelPlacement = BoxLabelPlacement()
 
     def build(self) -> LabelStyle:
         """
@@ -68,7 +67,7 @@ class LabelStyleConfig:
         Raises
         ------
         ValueError
-            If a color is not ``#rrggbb``, a position is unknown, or the style rejects a value.
+            If a color is not ``#rrggbb``, or the style rejects a value.
         FileNotFoundError
             If the font file does not exist.
         """
@@ -82,6 +81,6 @@ class LabelStyleConfig:
             horizontal_padding=self.horizontal_padding,
             vertical_padding=self.vertical_padding,
             placement=self.placement,
-            box_placement=self.box_placement.build(),
+            box_placement=self.box_placement,
             contrast_text_color=self.contrast_text_color.build() if self.is_text_color_by_contrast else None,
         )

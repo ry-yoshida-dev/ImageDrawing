@@ -15,6 +15,7 @@ from image_drawing import (
     LabelOverlapAvoidance,
     LabelPlacement,
     LabelPosition,
+    LabelPositionRanks,
     LabelStyle,
 )
 
@@ -50,7 +51,8 @@ def test_positions_sit_on_the_box_edges() -> None:
     boxes: Float64Array = np.array([[20.0, 30.0, 60.0, 70.0]])
 
     def plate(position: LabelPosition, margin: int = 0) -> list[int]:
-        placement = BoxLabelPlacement(positions=(position,), avoidance=LabelOverlapAvoidance.NONE, margin=margin)
+        only = LabelPositionRanks(**{other.value: 1 if other is position else None for other in LabelPosition})
+        placement = BoxLabelPlacement(ranks=only, avoidance=LabelOverlapAvoidance.NONE, margin=margin)
         return [int(value) for value in LabelLayout.box_plates(sizes, boxes, placement, 100, 100)[0]]
 
     assert plate(LabelPosition.ABOVE_LEFT) == [20, 25, 29, 30]
@@ -138,10 +140,10 @@ def test_invalid_arrangement_inputs_are_rejected() -> None:
         _place(sizes, boxes, LabelOverlapAvoidance.GREEDY, priorities=[1.0, np.nan, 2.0])
     with pytest.raises(ValueError, match="obstacles"):
         _place(sizes, boxes, LabelOverlapAvoidance.GREEDY, obstacles=np.zeros((2, 3), dtype=np.int64))
-    with pytest.raises(ValueError, match="positions"):
-        BoxLabelPlacement(positions=())
-    with pytest.raises(ValueError, match="positions"):
-        BoxLabelPlacement(positions=(LabelPosition.ABOVE_LEFT, LabelPosition.ABOVE_LEFT))
+    with pytest.raises(ValueError, match="at least one"):
+        LabelPositionRanks(**dict.fromkeys((position.value for position in LabelPosition), None))
+    with pytest.raises(ValueError, match="distinct"):
+        LabelPositionRanks(above_left=1, inside_top_left=1)
     with pytest.raises(ValueError, match="margin"):
         BoxLabelPlacement(margin=-1)
 
@@ -183,3 +185,20 @@ def test_contrast_text_color_follows_each_plate(drawer: Drawer) -> None:
         right = {tuple(pixel) for pixel in rgb[8:20, 65:110].reshape(-1, 3).tolist()}
         assert (20, 20, 24) in left and (255, 255, 255) not in left
         assert (255, 255, 255) in right and (20, 20, 24) not in right
+
+
+def test_ranks_order_positions_and_rule_out_unranked_ones() -> None:
+    assert LabelPositionRanks().ordered_positions == (
+        LabelPosition.ABOVE_LEFT,
+        LabelPosition.INSIDE_TOP_LEFT,
+        LabelPosition.ABOVE_RIGHT,
+        LabelPosition.INSIDE_TOP_RIGHT,
+        LabelPosition.BELOW_LEFT,
+        LabelPosition.INSIDE_BOTTOM_LEFT,
+        LabelPosition.BELOW_RIGHT,
+        LabelPosition.INSIDE_BOTTOM_RIGHT,
+    )
+    ranks = LabelPositionRanks(above_center=-5, above_left=None, inside_top_left=10)
+    assert ranks.ordered_positions[:2] == (LabelPosition.ABOVE_CENTER, LabelPosition.ABOVE_RIGHT)
+    assert LabelPosition.ABOVE_LEFT not in ranks.ordered_positions
+    assert ranks.ordered_positions[-1] is LabelPosition.INSIDE_TOP_LEFT

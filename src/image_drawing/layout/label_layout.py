@@ -98,7 +98,7 @@ class LabelLayout:
         obstacles: Int64Array | None = None,
     ) -> Int64Array:
         """
-        Place one plate per box, at one of the placement's positions around it.
+        Place one plate per box, at one of the placement's ranked positions around it.
 
         Box edges are rounded to the nearest pixel and both are inclusive, as boxes are drawn.
 
@@ -132,7 +132,7 @@ class LabelLayout:
         """
         pixels: Int64Array = PixelGrid.round(boxes)
         candidates: list[Int64Array] = []
-        for position in placement.positions:
+        for position in placement.ranks.ordered_positions:
             fractions: Float64Array = np.array(position.anchor_fractions, dtype=np.float64)
             corners: Float64Array = pixels.astype(np.float64)
             anchor_pixels: Int64Array = PixelGrid.round(corners[:, :2] + (corners[:, 2:] - corners[:, :2]) * fractions)

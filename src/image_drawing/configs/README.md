@@ -16,7 +16,6 @@ turns each into its runtime object. Every default builds the runtime object's de
 | [polygon_style.py](./polygon_style.py) | `PolygonStyleConfig`: builds `PolygonStyle`. |
 | [mask_style.py](./mask_style.py) | `MaskStyleConfig`: builds `MaskStyle`. |
 | [label_style.py](./label_style.py) | `LabelStyleConfig`: builds `LabelStyle` with its rasterizer, placements and contrast text color. |
-| [box_label_placement.py](./box_label_placement.py) | `BoxLabelPlacementConfig`: builds `BoxLabelPlacement` from position values. |
 | [text_rasterizer.py](./text_rasterizer.py) | `TextRasterizerConfig`: builds a FreeType or Hershey rasterizer. |
 | [text_rasterizer_kind.py](./text_rasterizer_kind.py) | `TextRasterizerKind`: which rasterizer a config builds. |
 | [drawer.py](./drawer.py) | `DrawerConfig`: backend choice and the settings of each backend. |
@@ -29,7 +28,11 @@ drawing:
   label:
     rasterizer: {size: 20, font_path: /fonts/NotoSansCJK-Bold.ttc}
     is_text_color_by_contrast: true
-    box_placement: {avoidance: iterated, positions: [above_left, inside_top_left]}
+    box_placement:
+      avoidance: iterated
+      # A rank per position, the lowest preferred; null rules a position out, unlisted ones keep their defaults.
+      ranks: {inside_top_left: 1, above_left: 2, above_right: null, inside_top_right: null,
+              below_left: null, inside_bottom_left: null, below_right: null, inside_bottom_right: null}
 ```
 
 ```python

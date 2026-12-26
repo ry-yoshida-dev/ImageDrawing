@@ -15,8 +15,9 @@ Frozen, validated style dataclasses with defaults, and the enums they use.
 | [mask_style.py](./mask_style.py) | `MaskStyle`: mask tints and outlines. |
 | [label_style.py](./label_style.py) | `LabelStyle`: label text, outline, plate and padding. |
 | [label_placement.py](./label_placement.py) | `LabelPlacement`: plate alignment around a point, margin, flipping, clamping and overlap avoidance. |
-| [box_label_placement.py](./box_label_placement.py) | `BoxLabelPlacement`: candidate plate positions around a box, overlap avoidance, margin and clamping. |
+| [box_label_placement.py](./box_label_placement.py) | `BoxLabelPlacement`: ranked plate positions around a box, overlap avoidance, margin and clamping. |
 | [label_position.py](./label_position.py) | `LabelPosition`: places of a plate relative to its box, such as above-left or inside-top-right. |
+| [label_position_ranks.py](./label_position_ranks.py) | `LabelPositionRanks`: preference rank of each box label position, or None to rule it out. |
 | [label_overlap_avoidance.py](./label_overlap_avoidance.py) | `LabelOverlapAvoidance`: no avoidance, greedy, or greedy with improvement passes. |
 | [horizontal_alignment.py](./horizontal_alignment.py) | `HorizontalAlignment`: part of a plate placed at its anchor horizontally. |
 | [vertical_alignment.py](./vertical_alignment.py) | `VerticalAlignment`: part of a plate placed at its anchor vertically. |

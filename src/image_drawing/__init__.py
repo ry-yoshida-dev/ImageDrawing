@@ -4,13 +4,13 @@ from .drawing_backend import DrawingBackend
 from .images import ChannelOrder
 from .layout import BoxAnchor, LabelLayout
 from .styles import (
-    DEFAULT_LABEL_POSITIONS,
     BoxLabelPlacement,
     BoxStyle,
     HorizontalAlignment,
     LabelOverlapAvoidance,
     LabelPlacement,
     LabelPosition,
+    LabelPositionRanks,
     LabelStyle,
     LineStyle,
     MaskStyle,
@@ -23,7 +23,6 @@ from .text import FreeTypeTextRasterizer, HersheyFontFace, HersheyTextRasterizer
 from .types import Colors
 
 __all__ = [
-    "DEFAULT_LABEL_POSITIONS",
     "BoxAnchor",
     "BoxLabelPlacement",
     "BoxStyle",
@@ -40,6 +39,7 @@ __all__ = [
     "LabelOverlapAvoidance",
     "LabelPlacement",
     "LabelPosition",
+    "LabelPositionRanks",
     "LabelStyle",
     "LineStyle",
     "MaskStyle",

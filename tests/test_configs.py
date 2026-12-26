@@ -17,7 +17,7 @@ from image_drawing import (
     HersheyTextRasterizer,
     LabelOverlapAvoidance,
     LabelPlacement,
-    LabelPosition,
+    LabelPositionRanks,
     LabelStyle,
     LineStyle,
     MaskStyle,
@@ -30,7 +30,6 @@ from image_drawing import (
     VerticalAlignment,
 )
 from image_drawing.configs import (
-    BoxLabelPlacementConfig,
     BoxStyleConfig,
     DrawerConfig,
     LabelStyleConfig,
@@ -57,7 +56,11 @@ drawing:
     contrast_text_color: {minimum_light_contrast: 4.5}
     plate_opacity: 0.85
     placement: {vertical: top, avoidance: greedy}
-    box_placement: {positions: [inside_top_left, above_left], avoidance: iterated, margin: 1}
+    box_placement:
+      ranks: {inside_top_left: 1, above_left: 2, above_right: null, inside_top_right: null,
+              below_left: null, inside_bottom_left: null, below_right: null, inside_bottom_right: null}
+      avoidance: iterated
+      margin: 1
 """
 
 
@@ -85,7 +88,6 @@ def _normalized(value: object) -> object:
         (lambda: PolygonStyleConfig().build(), PolygonStyle()),
         (lambda: MaskStyleConfig().build(), MaskStyle()),
         (lambda: LabelStyleConfig().build(), LabelStyle()),
-        (lambda: BoxLabelPlacementConfig().build(), BoxLabelPlacement()),
         (lambda: TextRasterizerConfig().build(), FreeTypeTextRasterizer()),
         (lambda: DrawerConfig().build(), PillowDrawer()),
     ],
@@ -122,7 +124,16 @@ def test_label_style_builds_from_a_hydra_yaml_section() -> None:
     assert isinstance(style.contrast_text_color, ReadableTextColor)
     assert style.placement == LabelPlacement(vertical=VerticalAlignment.TOP, avoidance=LabelOverlapAvoidance.GREEDY)
     assert style.box_placement == BoxLabelPlacement(
-        positions=(LabelPosition.INSIDE_TOP_LEFT, LabelPosition.ABOVE_LEFT),
+        ranks=LabelPositionRanks(
+            inside_top_left=1,
+            above_left=2,
+            above_right=None,
+            inside_top_right=None,
+            below_left=None,
+            inside_bottom_left=None,
+            below_right=None,
+            inside_bottom_right=None,
+        ),
         avoidance=LabelOverlapAvoidance.ITERATED,
         margin=1,
     )
@@ -137,7 +148,7 @@ def test_invalid_config_values_are_rejected() -> None:
     with pytest.raises(ValueError):
         DataclassInitializer.build(PointStyleConfig, {"color": "green"}).build()
     with pytest.raises(ValueError):
-        DataclassInitializer.build(BoxLabelPlacementConfig, {"positions": ["somewhere"]}).build()
+        DataclassInitializer.build(BoxLabelPlacement, {"ranks": {"above_left": 1, "below_left": 1}})
     with pytest.raises(ValueError):
         DataclassInitializer.build(DrawerConfig, {"backend": "cairo"})
     with pytest.raises(TypeError):
