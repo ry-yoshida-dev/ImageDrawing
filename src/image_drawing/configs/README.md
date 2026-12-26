@@ -10,7 +10,7 @@ turns each into its runtime object. Every default builds the runtime object's de
 
 | Component | Description |
 | --------- | ----------- |
-| [label_style.py](./label_style.py) | `LabelStyleConfig`: builds `LabelStyle` with its rasterizer, placements and contrast text color. |
+| [label_style.py](./label_style.py) | `LabelStyleConfig`: builds `LabelStyle`, converting its rasterizer and contrast text color. |
 | [text_rasterizer.py](./text_rasterizer.py) | `TextRasterizerConfig`: builds a FreeType or Hershey rasterizer. |
 | [text_rasterizer_kind.py](./text_rasterizer_kind.py) | `TextRasterizerKind`: which rasterizer a config builds. |
 | [drawer.py](./drawer.py) | `DrawerConfig`: backend choice and the settings of each backend. |

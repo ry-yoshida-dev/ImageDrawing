@@ -16,7 +16,9 @@ from image_drawing import (
     HersheyTextRasterizer,
     HorizontalAlignment,
     LabelPlacement,
+    LabelPlateStyle,
     LabelStyle,
+    LabelTextStyle,
     OpenCVDrawer,
     PillowDrawer,
     VerticalAlignment,
@@ -88,7 +90,7 @@ def test_box_anchor_points() -> None:
 
 
 def test_labels_are_identical_across_backends() -> None:
-    style = LabelStyle(text_outline_width=1, plate_opacity=0.7)
+    style = LabelStyle(text=LabelTextStyle(outline_width=1), plate=LabelPlateStyle(opacity=0.7))
     images: list[UInt8Array] = [
         Canvas.open(np.full((60, 120, 3), 90, dtype=np.uint8), channel_order=ChannelOrder.RGB, drawer=drawer)
         .draw_labels(["person 0.92", "café"], [[5, 30], [118, 2]], style, plate_colors=[RED, RED])
@@ -101,7 +103,7 @@ def test_labels_are_identical_across_backends() -> None:
 def test_label_plate_is_drawn_inside_image_at_borders(drawer: Drawer) -> None:
     rendered = (
         Canvas.open(blank(40, 60), channel_order=ChannelOrder.RGB, drawer=drawer)
-        .draw_labels(["ABC"], [[59, 0]], LabelStyle(plate_color=RED))
+        .draw_labels(["ABC"], [[59, 0]], LabelStyle(plate=LabelPlateStyle(color=RED)))
         .render()
     )
     is_plate = np.all(rendered == [255, 0, 0], axis=2) | (rendered[:, :, 0] == 255)
@@ -113,7 +115,8 @@ def test_label_plate_is_drawn_inside_image_at_borders(drawer: Drawer) -> None:
 
 def test_label_text_has_text_color_and_plate_size(drawer: Drawer) -> None:
     style = LabelStyle(
-        rasterizer=FreeTypeTextRasterizer(size=12), plate_color=RED, horizontal_padding=3, vertical_padding=1
+        rasterizer=FreeTypeTextRasterizer(size=12),
+        plate=LabelPlateStyle(color=RED, horizontal_padding=3, vertical_padding=1),
     )
     bitmap = style.rasterizer.rasterize("Hi")
     rendered = (

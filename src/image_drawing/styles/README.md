@@ -14,7 +14,9 @@ or Hydra sections directly.
 | [box_style.py](./box_style.py) | `BoxStyle`: box outlines and translucent fills. |
 | [polygon_style.py](./polygon_style.py) | `PolygonStyle`: polygon outlines and translucent fills. |
 | [mask_style.py](./mask_style.py) | `MaskStyle`: mask tints and outlines. |
-| [label_style.py](./label_style.py) | `LabelStyle`: label text, outline, plate and padding. |
+| [label_style.py](./label_style.py) | `LabelStyle`: rasterizer, text and plate styles, placements and contrast text color of labels. |
+| [label_text_style.py](./label_text_style.py) | `LabelTextStyle`: label text color and glyph outline. |
+| [label_plate_style.py](./label_plate_style.py) | `LabelPlateStyle`: label plate color, opacity and padding. |
 | [label_placement.py](./label_placement.py) | `LabelPlacement`: plate alignment around a point, margin, flipping, clamping and overlap avoidance. |
 | [box_label_placement.py](./box_label_placement.py) | `BoxLabelPlacement`: ranked plate positions around a box, overlap avoidance, margin and clamping. |
 | [label_position.py](./label_position.py) | `LabelPosition`: places of a plate relative to its box, such as above-left or inside-top-right. |

@@ -556,9 +556,9 @@ class Canvas[ImageT]:
         style : LabelStyle, optional
             Label appearance.
         plate_colors : Colors | None, optional
-            Plate color of each label, overriding ``style.plate_color``.
+            Plate color of each label, overriding ``style.plate.color``.
         text_colors : Colors | None, optional
-            Text color of each label, overriding ``style.text_color`` and ``style.contrast_text_color``.
+            Text color of each label, overriding ``style.text.color`` and ``style.contrast_text_color``.
         priorities : numpy.typing.ArrayLike | None, optional
             Priority of each label when avoiding overlaps, shape (N,), such as scores; higher ones are placed
             first, ties in input order. None places labels in input order.
@@ -585,7 +585,7 @@ class Canvas[ImageT]:
         if not indices:
             return self
         bitmaps: list[TextBitmap] = [
-            style.rasterizer.rasterize(texts[index], style.text_outline_width) for index in indices
+            style.rasterizer.rasterize(texts[index], style.text.outline_width) for index in indices
         ]
         plates: Int64Array = LabelLayout.plates(
             self._plate_sizes(bitmaps, style),
@@ -626,9 +626,9 @@ class Canvas[ImageT]:
         style : LabelStyle, optional
             Label appearance; ``style.box_placement`` places the plates and ``style.placement`` is not used.
         plate_colors : Colors | None, optional
-            Plate color of each label, overriding ``style.plate_color``.
+            Plate color of each label, overriding ``style.plate.color``.
         text_colors : Colors | None, optional
-            Text color of each label, overriding ``style.text_color`` and ``style.contrast_text_color``.
+            Text color of each label, overriding ``style.text.color`` and ``style.contrast_text_color``.
         priorities : numpy.typing.ArrayLike | None, optional
             Priority of each label, shape (N,), such as scores or box areas; higher ones are placed first and so
             get the better positions, ties in input order. None places labels in input order.
@@ -659,7 +659,7 @@ class Canvas[ImageT]:
         if not indices:
             return self
         bitmaps: list[TextBitmap] = [
-            style.rasterizer.rasterize(texts[index], style.text_outline_width) for index in indices
+            style.rasterizer.rasterize(texts[index], style.text.outline_width) for index in indices
         ]
         plates: Int64Array = LabelLayout.box_plates(
             self._plate_sizes(bitmaps, style),
@@ -690,7 +690,7 @@ class Canvas[ImageT]:
 
     @staticmethod
     def _plate_sizes(bitmaps: list[TextBitmap], style: LabelStyle) -> Int64Array:
-        padding: Int64Array = np.array([style.horizontal_padding, style.vertical_padding], dtype=np.int64)
+        padding: Int64Array = np.array([style.plate.horizontal_padding, style.plate.vertical_padding], dtype=np.int64)
         sizes: Int64Array = np.array([[bitmap.width, bitmap.height] for bitmap in bitmaps], dtype=np.int64)
         return (sizes + 2 * padding).astype(np.int64)
 
@@ -700,12 +700,12 @@ class Canvas[ImageT]:
         """
         Plate and text color of every label of a call, in the buffer's channel order.
         """
-        item_plate_colors: UInt8Array = ColorInput.per_item(plate_colors, style.plate_color, count, self._channel_order)
+        item_plate_colors: UInt8Array = ColorInput.per_item(plate_colors, style.plate.color, count, self._channel_order)
         if text_colors is None and style.contrast_text_color is not None:
-            plate_rgb: UInt8Array = ColorInput.per_item(plate_colors, style.plate_color, count, ChannelOrder.RGB)
+            plate_rgb: UInt8Array = ColorInput.per_item(plate_colors, style.plate.color, count, ChannelOrder.RGB)
             text_rgb: UInt8Array = style.contrast_text_color.for_backgrounds(plate_rgb)
-            return item_plate_colors, ColorInput.per_item(text_rgb, style.text_color, count, self._channel_order)
-        return item_plate_colors, ColorInput.per_item(text_colors, style.text_color, count, self._channel_order)
+            return item_plate_colors, ColorInput.per_item(text_rgb, style.text.color, count, self._channel_order)
+        return item_plate_colors, ColorInput.per_item(text_colors, style.text.color, count, self._channel_order)
 
     def _paint_labels(
         self,
@@ -718,10 +718,10 @@ class Canvas[ImageT]:
         """
         Draw the plates and composite the text of placed labels, one color row per label.
         """
-        outline_color: UInt8Array = ColorInput.single(style.text_outline_color, self._channel_order)
-        if style.plate_opacity > 0.0:
-            self._draw([RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate_opacity)
-        padding: Int64Array = np.array([style.horizontal_padding, style.vertical_padding], dtype=np.int64)
+        outline_color: UInt8Array = ColorInput.single(style.text.outline_color, self._channel_order)
+        if style.plate.opacity > 0.0:
+            self._draw([RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate.opacity)
+        padding: Int64Array = np.array([style.plate.horizontal_padding, style.plate.vertical_padding], dtype=np.int64)
         origins: Int64Array = (plates[:, :2] + padding).astype(np.int64)
         if self._layer_buffer is not None:
             extents: Int64Array = np.array([[bitmap.width, bitmap.height] for bitmap in bitmaps], dtype=np.int64)

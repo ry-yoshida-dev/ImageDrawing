@@ -1,59 +1,45 @@
 from dataclasses import dataclass
 
 from color import ReadableTextColorConfig
-from color.container import Hex
 
-from ..styles import BoxLabelPlacement, LabelPlacement, LabelStyle
+from ..styles import BoxLabelPlacement, LabelPlacement, LabelPlateStyle, LabelStyle, LabelTextStyle
 from .text_rasterizer import TextRasterizerConfig
 
 
 @dataclass(frozen=True)
 class LabelStyleConfig:
     """
-    :class:`~image_drawing.LabelStyle` in plain values, for YAML or Hydra configs.
+    :class:`~image_drawing.LabelStyle` for YAML or Hydra configs; the defaults build ``LabelStyle()``.
 
-    The defaults build ``LabelStyle()``.
+    The text, plate and placement sections are the runtime dataclasses themselves; only the rasterizer, which is
+    chosen among implementations, and the contrast text color, whose Color type is not built from YAML, are
+    converted.
 
     Attributes
     ----------
     rasterizer : TextRasterizerConfig
         Font and text renderer.
-    text_color : str
-        Text color as ``#rrggbb``.
-    is_text_color_by_contrast : bool
-        Whether the text color is chosen per plate by ``contrast_text_color`` instead of ``text_color``.
-    contrast_text_color : color.ReadableTextColorConfig
-        Dark and light text colors chosen by contrast with each plate.
-    text_outline_color : str
-        Glyph outline color as ``#rrggbb``.
-    text_outline_width : int
-        Glyph outline width in pixels; 0 draws none.
-    plate_color : str
-        Plate color as ``#rrggbb``.
-    plate_opacity : float
-        Plate weight in ``[0, 1]``; 0 draws no plate.
-    horizontal_padding : int
-        Pixels between the text and the left and right plate edges.
-    vertical_padding : int
-        Pixels between the text and the top and bottom plate edges.
+    text : LabelTextStyle
+        Text color and glyph outline, written as a nested section.
+    plate : LabelPlateStyle
+        Plate color, opacity and padding, written as a nested section.
     placement : LabelPlacement
         Plate position around anchor points, written as a nested section of enum values, integers and booleans.
     box_placement : BoxLabelPlacement
         Plate positions around boxes and overlap avoidance, written as a nested section with a rank per position.
+    is_text_color_by_contrast : bool
+        Whether the text color is chosen per plate by ``contrast_text_color`` instead of ``text.color``.
+    contrast_text_color : color.ReadableTextColorConfig
+        Dark and light text colors chosen by contrast with each plate.
     """
 
     rasterizer: TextRasterizerConfig = TextRasterizerConfig()
-    text_color: str = "#ffffff"
-    is_text_color_by_contrast: bool = False
-    contrast_text_color: ReadableTextColorConfig = ReadableTextColorConfig()
-    text_outline_color: str = "#000000"
-    text_outline_width: int = 0
-    plate_color: str = "#000000"
-    plate_opacity: float = 1.0
-    horizontal_padding: int = 4
-    vertical_padding: int = 2
+    text: LabelTextStyle = LabelTextStyle()
+    plate: LabelPlateStyle = LabelPlateStyle()
     placement: LabelPlacement = LabelPlacement()
     box_placement: BoxLabelPlacement = BoxLabelPlacement()
+    is_text_color_by_contrast: bool = False
+    contrast_text_color: ReadableTextColorConfig = ReadableTextColorConfig()
 
     def build(self) -> LabelStyle:
         """
@@ -67,19 +53,14 @@ class LabelStyleConfig:
         Raises
         ------
         ValueError
-            If a color is not ``#rrggbb``, or the style rejects a value.
+            If a contrast text color is not ``#rrggbb`` or a rasterizer value is out of range.
         FileNotFoundError
             If the font file does not exist.
         """
         return LabelStyle(
             rasterizer=self.rasterizer.build(),
-            text_color=Hex(value=self.text_color),
-            text_outline_color=Hex(value=self.text_outline_color),
-            text_outline_width=self.text_outline_width,
-            plate_color=Hex(value=self.plate_color),
-            plate_opacity=self.plate_opacity,
-            horizontal_padding=self.horizontal_padding,
-            vertical_padding=self.vertical_padding,
+            text=self.text,
+            plate=self.plate,
             placement=self.placement,
             box_placement=self.box_placement,
             contrast_text_color=self.contrast_text_color.build() if self.is_text_color_by_contrast else None,

@@ -10,7 +10,9 @@ from image_drawing import (
     Canvas,
     ChannelOrder,
     Drawer,
+    LabelPlateStyle,
     LabelStyle,
+    LabelTextStyle,
     LineStyle,
     MaskStyle,
     OpenCVDrawer,
@@ -56,7 +58,11 @@ def _scene(seed: int, height: int, width: int) -> Scene:
         canvas.draw_polygons([points[5:9]], PolygonStyle(fill_opacity=0.4))
         canvas.draw_boxes(boxes, BoxStyle(thickness=3, fill_opacity=0.2))
         canvas.draw_masks(masks, MaskStyle(opacity=0.5, outline_thickness=1))
-        canvas.draw_labels(["a 0.9", "label", ""], points[:3], LabelStyle(plate_opacity=0.7, text_outline_width=1))
+        canvas.draw_labels(
+            ["a 0.9", "label", ""],
+            points[:3],
+            LabelStyle(plate=LabelPlateStyle(opacity=0.7), text=LabelTextStyle(outline_width=1)),
+        )
         canvas.draw_box_labels(["box", "other"], boxes[:2], LabelStyle())
         canvas.blend_image(overlay, channel_order=ChannelOrder.RGB, opacity=0.3, mask=masks[1])
 
