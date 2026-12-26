@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from ..backends import Drawer, OpenCVDrawer, PillowDrawer
-from ..drawing_backend import DrawingBackend
+from .backends import Drawer, OpenCVDrawer, PillowDrawer
+from .drawing_backend import DrawingBackend
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..text import FreeTypeTextRasterizer, HersheyTextRasterizer, TextRasterizer
+from .text_rasterizer import TextRasterizer
 from .text_rasterizer_kind import TextRasterizerKind
+from .text_rasterizers import FreeTypeTextRasterizer, HersheyTextRasterizer
 
 
 @dataclass(frozen=True)

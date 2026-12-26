@@ -51,5 +51,26 @@ PIL images work the same way and render back to PIL images: `Canvas.open(pil_ima
 
 The point, line, box, polygon and mask styles build from YAML or Hydra sections directly with `DataclassInitializer` or
 `DictConfigHandler`; colors are written as `{value: '#rrggbb'}`. The label style, text rasterizer and backend, which
-choose among implementations, build through the configs in
-[`image_drawing.configs`](src/image_drawing/configs/README.md).
+choose among implementations, build through `LabelStyleConfig`, `TextRasterizerConfig` and `DrawerConfig`.
+
+```yaml
+drawing:
+  drawer: {backend: opencv, opencv: {block_size: 32}}
+  boxes: {thickness: 3, fill_opacity: 0.15}
+  label:
+    rasterizer: {size: 20, font_path: /fonts/NotoSansCJK-Bold.ttc}
+    plate: {opacity: 0.85}
+    is_text_color_by_contrast: true
+    box_placement:
+      avoidance: iterated
+      # A rank per position, the lowest preferred; null rules a position out, unlisted ones keep their defaults.
+      ranks: {inside_top_left: 1, above_left: 2, above_right: null, inside_top_right: null,
+              below_left: null, inside_bottom_left: null, below_right: null, inside_bottom_right: null}
+```
+
+```python
+handler = DictConfigHandler(cfg)
+drawer = handler.build_dataclass(DrawerConfig, "drawing.drawer").build()
+box_style = handler.build_dataclass(BoxStyle, "drawing.boxes")
+label_style = handler.build_dataclass(LabelStyleConfig, "drawing.label").build()
+```

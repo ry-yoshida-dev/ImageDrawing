@@ -7,6 +7,7 @@ from .label_plate_style import LabelPlateStyle
 from .label_position import LabelPosition
 from .label_position_ranks import LabelPositionRanks
 from .label_style import LabelStyle
+from .label_style_config import LabelStyleConfig
 from .label_text_style import LabelTextStyle
 from .line_style import LineStyle
 from .mask_style import MaskStyle
@@ -25,6 +26,7 @@ __all__ = [
     "LabelPosition",
     "LabelPositionRanks",
     "LabelStyle",
+    "LabelStyleConfig",
     "LabelTextStyle",
     "LineStyle",
     "MaskStyle",

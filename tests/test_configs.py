@@ -12,6 +12,7 @@ from omegaconf import DictConfig, OmegaConf
 from image_drawing import (
     BoxLabelPlacement,
     BoxStyle,
+    DrawerConfig,
     FreeTypeTextRasterizer,
     HersheyFontFace,
     HersheyTextRasterizer,
@@ -20,6 +21,7 @@ from image_drawing import (
     LabelPlateStyle,
     LabelPositionRanks,
     LabelStyle,
+    LabelStyleConfig,
     LabelTextStyle,
     LineStyle,
     MaskStyle,
@@ -29,9 +31,9 @@ from image_drawing import (
     PointStyle,
     PolygonStyle,
     StrokeAlignment,
+    TextRasterizerConfig,
     VerticalAlignment,
 )
-from image_drawing.configs import DrawerConfig, LabelStyleConfig, TextRasterizerConfig
 
 _YAML = """
 drawing:

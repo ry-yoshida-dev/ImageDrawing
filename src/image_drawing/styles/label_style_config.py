@@ -2,14 +2,18 @@ from dataclasses import dataclass
 
 from color import ReadableTextColorConfig
 
-from ..styles import BoxLabelPlacement, LabelPlacement, LabelPlateStyle, LabelStyle, LabelTextStyle
-from .text_rasterizer import TextRasterizerConfig
+from ..text import TextRasterizerConfig
+from .box_label_placement import BoxLabelPlacement
+from .label_placement import LabelPlacement
+from .label_plate_style import LabelPlateStyle
+from .label_style import LabelStyle
+from .label_text_style import LabelTextStyle
 
 
 @dataclass(frozen=True)
 class LabelStyleConfig:
     """
-    :class:`~image_drawing.LabelStyle` for YAML or Hydra configs; the defaults build ``LabelStyle()``.
+    ``LabelStyle`` for YAML or Hydra configs; the defaults build ``LabelStyle()``.
 
     The text, plate and placement sections are the runtime dataclasses themselves; only the rasterizer, which is
     chosen among implementations, and the contrast text color, whose Color type is not built from YAML, are
