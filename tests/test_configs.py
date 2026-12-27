@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from color import ColorContainer, ReadableTextColor
+from color import ColorContainer, TextColorChooser
 from color.container import Hex
 from dataclass_initializer import DataclassInitializer
 from dictconfig_handler import DictConfigHandler
@@ -115,7 +115,7 @@ def test_label_style_builds_from_a_hydra_yaml_section() -> None:
     style = _handler().build_dataclass(LabelStyleConfig, "drawing.labels").build()
     assert style.rasterizer == FreeTypeTextRasterizer(size=14)
     assert style.contrast_text_color is not None
-    assert style.contrast_text_color == ReadableTextColor(dark=Hex(value="#000000"), minimum_light_contrast=4.5)
+    assert style.contrast_text_color == TextColorChooser(dark=Hex(value="#000000"), minimum_light_contrast=4.5)
     assert style.text == LabelTextStyle(outline_width=1)
     assert style.plate == LabelPlateStyle(color=Hex(value="#202020"), opacity=0.85)
     assert style.placement == LabelPlacement(vertical=VerticalAlignment.TOP, avoidance=LabelOverlapAvoidance.GREEDY)

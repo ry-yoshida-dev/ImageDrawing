@@ -2,7 +2,7 @@ import numpy as np
 from array_type import Float64Array, Int64Array
 
 
-class PixelGrid:
+class PixelRounder:
     """
     Snapping of continuous coordinates to pixel indices, where integer coordinates are pixel centers.
     """

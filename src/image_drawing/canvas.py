@@ -11,8 +11,8 @@ from PIL import Image
 
 from .backends import Drawer, PillowDrawer
 from .images import ArrayImageAdapter, ChannelOrder, ImageAdapter, PILImageAdapter
-from .inputs import ColorInput, CoordinateInput
-from .layout import BoxOutline, LabelLayout
+from .inputs import ColorArrayConverter, CoordinateValidator
+from .layout import BoxOutlineBuilder, LabelPlacer
 from .primitives import (
     DiscPrimitive,
     PolygonPrimitive,
@@ -22,7 +22,7 @@ from .primitives import (
     RingPrimitive,
     SegmentPrimitive,
 )
-from .raster import AlphaCompositor, MaskContours, PixelGrid
+from .raster import AlphaCompositor, MaskContourExtractor, PixelRounder
 from .styles import BoxStyle, LabelStyle, LineStyle, MaskStyle, PointStyle, PolygonStyle
 from .text import TextBitmap
 from .types import Colors
@@ -205,11 +205,11 @@ class Canvas[ImageT]:
         ValueError
             If a shape is wrong, a coordinate is infinite or a radius is negative.
         """
-        centers: Float64Array = CoordinateInput.points(points, "points")
+        centers: Float64Array = CoordinateValidator.points(points, "points")
         count: int = len(centers)
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
-        item_radii: Float64Array = CoordinateInput.radii(radii, style.radius, count)
-        is_kept: BoolArray = CoordinateInput.is_complete(centers)
+        item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, count, self._channel_order)
+        item_radii: Float64Array = CoordinateValidator.radii(radii, style.radius, count)
+        is_kept: BoolArray = CoordinateValidator.is_complete(centers)
         centers, item_colors, item_radii = centers[is_kept], item_colors[is_kept], item_radii[is_kept]
         kept_count: int = len(centers)
         primitives: list[Primitive] = []
@@ -231,7 +231,9 @@ class Canvas[ImageT]:
                     centers=centers,
                     radii=np.maximum(item_radii + 0.5 - style.border_thickness / 2.0, 0.0),
                     thicknesses=np.full(kept_count, style.border_thickness, dtype=np.int64),
-                    colors=np.tile(ColorInput.single(style.border_color, self._channel_order), (kept_count, 1)),
+                    colors=np.tile(
+                        ColorArrayConverter.single(style.border_color, self._channel_order), (kept_count, 1)
+                    ),
                 )
             )
         self._drawer.draw(self._buffer, primitives, style.opacity)
@@ -275,14 +277,14 @@ class Canvas[ImageT]:
             If a shape is wrong, the endpoint counts differ, a coordinate is infinite or a thickness is not
             positive.
         """
-        start_points: Float64Array = CoordinateInput.points(starts, "starts")
-        end_points: Float64Array = CoordinateInput.points(ends, "ends")
+        start_points: Float64Array = CoordinateValidator.points(starts, "starts")
+        end_points: Float64Array = CoordinateValidator.points(ends, "ends")
         if len(start_points) != len(end_points):
             raise ValueError(f"starts and ends must have the same length. got {len(start_points)}, {len(end_points)}")
         count: int = len(start_points)
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
-        item_thicknesses: Int64Array = CoordinateInput.thicknesses(thicknesses, style.thickness, count)
-        is_kept: BoolArray = CoordinateInput.is_complete(start_points, end_points)
+        item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, count, self._channel_order)
+        item_thicknesses: Int64Array = CoordinateValidator.thicknesses(thicknesses, style.thickness, count)
+        is_kept: BoolArray = CoordinateValidator.is_complete(start_points, end_points)
         primitive: SegmentPrimitive = SegmentPrimitive(
             starts=start_points[is_kept],
             ends=end_points[is_kept],
@@ -331,12 +333,14 @@ class Canvas[ImageT]:
             If a shape is wrong, a coordinate is infinite or a thickness is not positive.
         """
         vertices: list[Float64Array] = [
-            CoordinateInput.points(polyline, f"polylines[{index}]") for index, polyline in enumerate(polylines)
+            CoordinateValidator.points(polyline, f"polylines[{index}]") for index, polyline in enumerate(polylines)
         ]
         count: int = len(vertices)
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
-        item_thicknesses: Int64Array = CoordinateInput.thicknesses(thicknesses, style.thickness, count)
-        kept_vertices: list[Float64Array] = [polyline[CoordinateInput.is_complete(polyline)] for polyline in vertices]
+        item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, count, self._channel_order)
+        item_thicknesses: Int64Array = CoordinateValidator.thicknesses(thicknesses, style.thickness, count)
+        kept_vertices: list[Float64Array] = [
+            polyline[CoordinateValidator.is_complete(polyline)] for polyline in vertices
+        ]
         is_kept: BoolArray = np.array([len(polyline) > 0 for polyline in kept_vertices], dtype=np.bool_).reshape(-1)
         primitive: PolylinePrimitive = PolylinePrimitive(
             vertices=tuple(polyline for polyline in kept_vertices if len(polyline) > 0),
@@ -396,23 +400,23 @@ class Canvas[ImageT]:
             If a shape is wrong, a coordinate is infinite, a box has a minimum above its maximum, a thickness is not
             negative or an opacity is outside ``[0, 1]``.
         """
-        values: Float64Array = CoordinateInput.rows(boxes, 4, "boxes")
+        values: Float64Array = CoordinateValidator.rows(boxes, 4, "boxes")
         count: int = len(values)
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
-        item_thicknesses: Int64Array = CoordinateInput.thicknesses(
+        item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, count, self._channel_order)
+        item_thicknesses: Int64Array = CoordinateValidator.thicknesses(
             thicknesses, style.thickness, count, is_zero_allowed=True
         )
-        item_opacities: Float64Array = CoordinateInput.opacities(opacities, count)
-        is_kept: BoolArray = CoordinateInput.is_complete(values)
+        item_opacities: Float64Array = CoordinateValidator.opacities(opacities, count)
+        is_kept: BoolArray = CoordinateValidator.is_complete(values)
         values, item_colors = values[is_kept], item_colors[is_kept]
         item_thicknesses, item_opacities = item_thicknesses[is_kept], item_opacities[is_kept]
         if bool((values[:, 2] < values[:, 0]).any()) or bool((values[:, 3] < values[:, 1]).any()):
             raise ValueError("every box must have x_min <= x_max and y_min <= y_max.")
-        pixels: Int64Array = PixelGrid.round(values)
+        pixels: Int64Array = PixelRounder.round(values)
         fill_colors: UInt8Array = (
             item_colors
             if style.is_filled_with_outline_color
-            else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(pixels), 1))
+            else np.tile(ColorArrayConverter.single(style.fill_color, self._channel_order), (len(pixels), 1))
         )
         for run in self._runs(item_opacities):
             weight: float = float(item_opacities[run.start])
@@ -424,7 +428,7 @@ class Canvas[ImageT]:
                 )
             is_outlined: BoolArray = item_thicknesses[run] > 0
             if style.opacity * weight > 0.0 and bool(is_outlined.any()):
-                bands, box_indices = BoxOutline.bands(
+                bands, box_indices = BoxOutlineBuilder.bands(
                     pixels[run][is_outlined],
                     item_thicknesses[run][is_outlined],
                     style.alignment,
@@ -483,10 +487,10 @@ class Canvas[ImageT]:
             If a shape is wrong or a coordinate is infinite.
         """
         vertices: list[Float64Array] = [
-            CoordinateInput.points(polygon, f"polygons[{index}]") for index, polygon in enumerate(polygons)
+            CoordinateValidator.points(polygon, f"polygons[{index}]") for index, polygon in enumerate(polygons)
         ]
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, len(vertices), self._channel_order)
-        kept_vertices: list[Float64Array] = [polygon[CoordinateInput.is_complete(polygon)] for polygon in vertices]
+        item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, len(vertices), self._channel_order)
+        kept_vertices: list[Float64Array] = [polygon[CoordinateValidator.is_complete(polygon)] for polygon in vertices]
         is_kept: BoolArray = np.array([len(polygon) >= 3 for polygon in kept_vertices], dtype=np.bool_).reshape(-1)
         shapes: tuple[Float64Array, ...] = tuple(polygon for polygon in kept_vertices if len(polygon) >= 3)
         kept_colors: UInt8Array = item_colors[is_kept]
@@ -494,7 +498,7 @@ class Canvas[ImageT]:
             fill_colors: UInt8Array = (
                 kept_colors
                 if style.is_filled_with_outline_color
-                else np.tile(ColorInput.single(style.fill_color, self._channel_order), (len(shapes), 1))
+                else np.tile(ColorArrayConverter.single(style.fill_color, self._channel_order), (len(shapes), 1))
             )
             self._drawer.draw(self._buffer, [PolygonPrimitive(vertices=shapes, colors=fill_colors)], style.fill_opacity)
         if style.thickness > 0:
@@ -550,7 +554,7 @@ class Canvas[ImageT]:
         if stacked.ndim != 3 or stacked.shape[1:] != (self.height, self.width):
             raise ValueError(f"masks must have shape (N, {self.height}, {self.width}). got {array.shape}")
         count: int = stacked.shape[0]
-        item_colors: UInt8Array = ColorInput.per_item(colors, style.color, count, self._channel_order)
+        item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, count, self._channel_order)
         if count == 0:
             return self
         if style.opacity > 0.0 and style.is_overlap_blended:
@@ -563,7 +567,7 @@ class Canvas[ImageT]:
             contours: list[Float64Array] = []
             contour_colors: list[UInt8Array] = []
             for index in range(count):
-                mask_contours: list[Float64Array] = MaskContours.polylines(stacked[index])
+                mask_contours: list[Float64Array] = MaskContourExtractor.polylines(stacked[index])
                 contours.extend(mask_contours)
                 contour_colors.extend([item_colors[index]] * len(mask_contours))
             outline: PolylinePrimitive = PolylinePrimitive(
@@ -631,20 +635,20 @@ class Canvas[ImageT]:
             If the counts differ, a shape is wrong, a coordinate is infinite, a priority is not finite, a text size
             is not positive, a padding is negative, or the rasterizer rejects a text.
         """
-        points: Float64Array = CoordinateInput.points(anchors, "anchors")
+        points: Float64Array = CoordinateValidator.points(anchors, "anchors")
         if len(points) != len(texts):
             raise ValueError(f"texts and anchors must have the same length. got {len(texts)}, {len(points)}")
         item_priorities: Float64Array | None = self._label_priorities(priorities, len(texts))
         item_plate_colors, item_text_colors = self._label_colors(style, plate_colors, text_colors, len(texts))
         item_paddings: Int64Array = self._label_paddings(paddings, style, len(texts))
         bitmaps_of: dict[int, TextBitmap] = self._label_bitmaps(
-            texts, style, text_sizes, self._label_indices(texts, CoordinateInput.is_complete(points))
+            texts, style, text_sizes, self._label_indices(texts, CoordinateValidator.is_complete(points))
         )
         indices: list[int] = list(bitmaps_of)
         if not indices:
             return self
         bitmaps: list[TextBitmap] = list(bitmaps_of.values())
-        plates: Int64Array = LabelLayout.plates(
+        plates: Int64Array = LabelPlacer.plates(
             self._plate_sizes(bitmaps, item_paddings[indices]),
             points[indices],
             style.placement,
@@ -716,12 +720,12 @@ class Canvas[ImageT]:
             maximum, a priority is not finite, a text size is not positive, a padding is negative, or the
             rasterizer rejects a text.
         """
-        values: Float64Array = CoordinateInput.rows(boxes, 4, "boxes")
+        values: Float64Array = CoordinateValidator.rows(boxes, 4, "boxes")
         if len(values) != len(texts):
             raise ValueError(f"texts and boxes must have the same length. got {len(texts)}, {len(values)}")
         item_priorities: Float64Array | None = self._label_priorities(priorities, len(texts))
         item_plate_colors, item_text_colors = self._label_colors(style, plate_colors, text_colors, len(texts))
-        is_complete: BoolArray = CoordinateInput.is_complete(values)
+        is_complete: BoolArray = CoordinateValidator.is_complete(values)
         complete: Float64Array = values[is_complete]
         if bool((complete[:, 2] < complete[:, 0]).any()) or bool((complete[:, 3] < complete[:, 1]).any()):
             raise ValueError("every box must have x_min <= x_max and y_min <= y_max.")
@@ -733,7 +737,7 @@ class Canvas[ImageT]:
         if not indices:
             return self
         bitmaps: list[TextBitmap] = list(bitmaps_of.values())
-        plates: Int64Array = LabelLayout.box_plates(
+        plates: Int64Array = LabelPlacer.box_plates(
             self._plate_sizes(bitmaps, item_paddings[indices]),
             values[indices],
             style.box_placement,
@@ -813,12 +817,20 @@ class Canvas[ImageT]:
         """
         Plate and text color of every label of a call, in the buffer's channel order.
         """
-        item_plate_colors: UInt8Array = ColorInput.per_item(plate_colors, style.plate.color, count, self._channel_order)
+        item_plate_colors: UInt8Array = ColorArrayConverter.per_item(
+            plate_colors, style.plate.color, count, self._channel_order
+        )
         if text_colors is None and style.contrast_text_color is not None:
-            plate_rgb: UInt8Array = ColorInput.per_item(plate_colors, style.plate.color, count, ChannelOrder.RGB)
+            plate_rgb: UInt8Array = ColorArrayConverter.per_item(
+                plate_colors, style.plate.color, count, ChannelOrder.RGB
+            )
             text_rgb: UInt8Array = style.contrast_text_color.for_backgrounds(plate_rgb)
-            return item_plate_colors, ColorInput.per_item(text_rgb, style.text.color, count, self._channel_order)
-        return item_plate_colors, ColorInput.per_item(text_colors, style.text.color, count, self._channel_order)
+            return item_plate_colors, ColorArrayConverter.per_item(
+                text_rgb, style.text.color, count, self._channel_order
+            )
+        return item_plate_colors, ColorArrayConverter.per_item(
+            text_colors, style.text.color, count, self._channel_order
+        )
 
     def _paint_labels(
         self,
@@ -832,7 +844,7 @@ class Canvas[ImageT]:
         """
         Draw the plates and composite the text of placed labels, one color row per label.
         """
-        outline_color: UInt8Array = ColorInput.single(style.text.outline_color, self._channel_order)
+        outline_color: UInt8Array = ColorArrayConverter.single(style.text.outline_color, self._channel_order)
         if style.plate.opacity > 0.0:
             self._drawer.draw(
                 self._buffer, [RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate.opacity

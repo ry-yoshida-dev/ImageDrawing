@@ -5,8 +5,8 @@ import numpy.typing as npt
 from array_type import Float64Array, Int64Array
 from color.container import Hex
 
-from ..inputs import CoordinateInput
-from ..raster import PixelGrid
+from ..inputs import CoordinateValidator
+from ..raster import PixelRounder
 from .box_shape import BoxShape
 from .default_colors import GREEN
 from .stroke_alignment import StrokeAlignment
@@ -89,12 +89,12 @@ class BoxStyle:
         ValueError
             If a shape is wrong, a coordinate is not finite or a thickness is negative.
         """
-        values: Float64Array = CoordinateInput.rows(boxes, 4, "boxes")
+        values: Float64Array = CoordinateValidator.rows(boxes, 4, "boxes")
         if not bool(np.isfinite(values).all()):
             raise ValueError("boxes must be finite.")
         count: int = len(values)
-        widths: Int64Array = CoordinateInput.thicknesses(thicknesses, self.thickness, count, is_zero_allowed=True)
+        widths: Int64Array = CoordinateValidator.thicknesses(thicknesses, self.thickness, count, is_zero_allowed=True)
         outward: Int64Array = self.alignment.outward(widths)
         offsets: Int64Array = np.stack([-outward, -outward, outward, outward], axis=1).astype(np.int64)
-        bounds: Int64Array = (PixelGrid.round(values) + offsets).astype(np.int64)
+        bounds: Int64Array = (PixelRounder.round(values) + offsets).astype(np.int64)
         return bounds

@@ -3,7 +3,7 @@ from .canvas import Canvas
 from .drawer_config import DrawerConfig
 from .drawing_backend import DrawingBackend
 from .images import ChannelOrder
-from .layout import LabelLayout
+from .layout import LabelPlacer
 from .styles import (
     BoxLabelPlacement,
     BoxShape,
@@ -39,9 +39,9 @@ __all__ = [
     "DrawingBackend",
     "FreeTypeTextRasterizer",
     "HorizontalAlignment",
-    "LabelLayout",
     "LabelOverlapAvoidance",
     "LabelPlacement",
+    "LabelPlacer",
     "LabelPlateStyle",
     "LabelPosition",
     "LabelPositionRanks",

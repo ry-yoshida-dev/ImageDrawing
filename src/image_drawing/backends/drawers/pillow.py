@@ -15,9 +15,9 @@ from ...primitives import (
     RingPrimitive,
     SegmentPrimitive,
 )
-from ...raster import AlphaCompositor, PixelGrid, PixelRegion, PixelTransform, TileGrid
+from ...raster import AlphaCompositor, PixelRegion, PixelRounder, PixelTransform, TileGrid
 from ..drawer import Drawer
-from ..stroke_outline import StrokeOutline
+from ..stroke_outline_builder import StrokeOutlineBuilder
 
 type _Ink = tuple[int, int, int, int]
 
@@ -154,8 +154,8 @@ class PillowDrawer(Drawer):
 
         ``origin`` is the layer pixel at the top-left corner of the drawn image, subtracted after rounding.
         """
-        lower: Int64Array = PixelGrid.round(centers - radii[:, np.newaxis]) - origin
-        upper: Int64Array = PixelGrid.round(centers + radii[:, np.newaxis]) - origin
+        lower: Int64Array = PixelRounder.round(centers - radii[:, np.newaxis]) - origin
+        upper: Int64Array = PixelRounder.round(centers + radii[:, np.newaxis]) - origin
         for (x_min, y_min), (x_max, y_max), ink in zip(lower.tolist(), upper.tolist(), inks, strict=True):
             if x_max - x_min < 2 or y_max - y_min < 2:
                 # Pillow draws nothing for one-pixel ellipses, and a two-pixel one is its full square anyway.
@@ -178,10 +178,12 @@ class PillowDrawer(Drawer):
         ``origin`` is the layer pixel at the top-left corner of the drawn image, subtracted after rounding.
         """
         # A filled polygon covers the layer pixels whose centers lie on or inside it, half a pixel beyond its edge.
-        outlines: Int64Array = PixelGrid.round(StrokeOutline.capsules(starts, ends, widths / 2.0 - 0.5)) - origin
+        outlines: Int64Array = (
+            PixelRounder.round(StrokeOutlineBuilder.capsules(starts, ends, widths / 2.0 - 0.5)) - origin
+        )
         is_hairline: list[bool] = (widths == 1).tolist()
-        rounded_starts: list[list[int]] = (PixelGrid.round(starts) - origin).tolist()
-        rounded_ends: list[list[int]] = (PixelGrid.round(ends) - origin).tolist()
+        rounded_starts: list[list[int]] = (PixelRounder.round(starts) - origin).tolist()
+        rounded_ends: list[list[int]] = (PixelRounder.round(ends) - origin).tolist()
         for index, ink in enumerate(inks):
             if is_hairline[index]:
                 start: list[int] = rounded_starts[index]
@@ -203,8 +205,8 @@ class PillowDrawer(Drawer):
         scale: int = transform.scale
         centers: Float64Array = transform.points(primitive.centers)
         outer_radii: Float64Array = (primitive.radii + primitive.thicknesses / 2.0) * scale - 0.5
-        lower: Int64Array = PixelGrid.round(centers - outer_radii[:, np.newaxis]) - origin
-        upper: Int64Array = PixelGrid.round(centers + outer_radii[:, np.newaxis]) - origin
+        lower: Int64Array = PixelRounder.round(centers - outer_radii[:, np.newaxis]) - origin
+        upper: Int64Array = PixelRounder.round(centers + outer_radii[:, np.newaxis]) - origin
         widths: list[int] = (primitive.thicknesses * scale).tolist()
         for (x_min, y_min), (x_max, y_max), width, ink in zip(
             lower.tolist(), upper.tolist(), widths, self._inks(primitive.colors), strict=True
@@ -245,7 +247,7 @@ class PillowDrawer(Drawer):
         scale: int = transform.scale
         for vertices, ink in zip(primitive.vertices, self._inks(primitive.colors), strict=True):
             points: Float64Array = transform.points(vertices)
-            draw.polygon([(x, y) for x, y in (PixelGrid.round(points) - origin).tolist()], fill=ink)
+            draw.polygon([(x, y) for x, y in (PixelRounder.round(points) - origin).tolist()], fill=ink)
             # A one-pixel stroke along the edges reaches the half pixel beyond them that the boundary pixels cover.
             self._fill_capsules(
                 draw,

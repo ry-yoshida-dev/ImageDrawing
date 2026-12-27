@@ -4,7 +4,7 @@ from array_type import BoolArray, Int64Array
 from ..styles import BoxShape, StrokeAlignment
 
 
-class BoxOutline:
+class BoxOutlineBuilder:
     """
     Outlines of boxes as filled rectangles, so every backend draws them pixel for pixel alike.
     """
@@ -59,9 +59,11 @@ class BoxOutline:
         y_max: Int64Array = boxes[:, 3] + outward
         match shape:
             case BoxShape.RECTANGLE:
-                rectangles, box_indices = BoxOutline._rectangle(x_min, y_min, x_max, y_max, thicknesses)
+                rectangles, box_indices = BoxOutlineBuilder._rectangle(x_min, y_min, x_max, y_max, thicknesses)
             case BoxShape.CORNERS:
-                rectangles, box_indices = BoxOutline._corners(x_min, y_min, x_max, y_max, thicknesses, corner_length)
+                rectangles, box_indices = BoxOutlineBuilder._corners(
+                    x_min, y_min, x_max, y_max, thicknesses, corner_length
+                )
         return rectangles, box_indices
 
     @staticmethod

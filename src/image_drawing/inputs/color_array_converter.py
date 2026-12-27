@@ -8,7 +8,7 @@ from ..images import ChannelOrder
 from ..types import Colors
 
 
-class ColorInput:
+class ColorArrayConverter:
     """
     Turns caller colors into ``uint8`` arrays in the channel order of a buffer.
     """
@@ -31,7 +31,7 @@ class ColorInput:
             The color, shape (3,).
         """
         rgb = color.to_rgb_int
-        return ColorInput._ordered(np.array([rgb.r, rgb.g, rgb.b], dtype=np.uint8), channel_order)
+        return ColorArrayConverter._ordered(np.array([rgb.r, rgb.g, rgb.b], dtype=np.uint8), channel_order)
 
     @staticmethod
     def per_item(
@@ -65,19 +65,19 @@ class ColorInput:
             If ``colors`` does not hold one color per item.
         """
         if colors is None:
-            return np.tile(ColorInput.single(default, channel_order), (count, 1))
+            return np.tile(ColorArrayConverter.single(default, channel_order), (count, 1))
         if isinstance(colors, np.ndarray):
             if colors.dtype != np.uint8:
                 raise TypeError(f"colors must be a uint8 array. got {colors.dtype}")
             if colors.shape != (count, 3):
                 raise ValueError(f"colors must have shape ({count}, 3). got {colors.shape}")
-            return ColorInput._ordered(np.ascontiguousarray(colors), channel_order)
+            return ColorArrayConverter._ordered(np.ascontiguousarray(colors), channel_order)
         containers: Sequence[ColorContainer[ColorType]] = colors
         if len(containers) != count:
             raise ValueError(f"colors must hold {count} colors. got {len(containers)}")
         if count == 0:
             return np.zeros((0, 3), dtype=np.uint8)
-        return np.stack([ColorInput.single(color, channel_order) for color in containers])
+        return np.stack([ColorArrayConverter.single(color, channel_order) for color in containers])
 
     @staticmethod
     def _ordered(rgb: UInt8Array, channel_order: ChannelOrder) -> UInt8Array:

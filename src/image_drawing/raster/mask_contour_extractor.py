@@ -3,7 +3,7 @@ import numpy as np
 from array_type import BoolArray, Float64Array, UInt8Array
 
 
-class MaskContours:
+class MaskContourExtractor:
     """
     Boundaries of binary masks as closed polylines through the centers of boundary pixels.
     """

@@ -15,9 +15,9 @@ from ...primitives import (
     RingPrimitive,
     SegmentPrimitive,
 )
-from ...raster import AlphaCompositor, PixelGrid, PixelRegion, PixelTransform, TileGrid
+from ...raster import AlphaCompositor, PixelRegion, PixelRounder, PixelTransform, TileGrid
 from ..drawer import Drawer
-from ..stroke_outline import StrokeOutline
+from ..stroke_outline_builder import StrokeOutlineBuilder
 
 type _Ink = tuple[int, int, int]
 
@@ -95,7 +95,7 @@ class OpenCVDrawer(Drawer):
 
     @staticmethod
     def _fixed(points: Float64Array) -> Int32Array:
-        return PixelGrid.round(points * (1 << _SHIFT)).astype(np.int32)
+        return PixelRounder.round(points * (1 << _SHIFT)).astype(np.int32)
 
     def _draw_discs(self, layer: UInt8Array, primitive: DiscPrimitive, transform: PixelTransform) -> None:
         centers: Float64Array = transform.points(primitive.centers)
@@ -109,7 +109,7 @@ class OpenCVDrawer(Drawer):
         is_small: list[bool] = (primitive.radii < 1.0).tolist()
         for index, ink in enumerate(self._inks(primitive.colors)):
             if is_small[index]:
-                outline: Int32Array = self._fixed(StrokeOutline.circle(centers[index], polygon_radii[index]))
+                outline: Int32Array = self._fixed(StrokeOutlineBuilder.circle(centers[index], polygon_radii[index]))
                 cv2.fillConvexPoly(layer, outline, ink, cv2.LINE_AA, _SHIFT)
             else:
                 x, y = fixed_centers[index]
@@ -138,9 +138,9 @@ class OpenCVDrawer(Drawer):
                 continue
             outer_radius: float = radius + thickness / 2.0 - _FILL_OVERREACH
             inner_radius: float = radius - thickness / 2.0 + _FILL_OVERREACH
-            contours: list[Int32Array] = [self._fixed(StrokeOutline.circle(center, outer_radius))]
+            contours: list[Int32Array] = [self._fixed(StrokeOutlineBuilder.circle(center, outer_radius))]
             if inner_radius > 0.0:
-                contours.append(self._fixed(StrokeOutline.circle(center, inner_radius)))
+                contours.append(self._fixed(StrokeOutlineBuilder.circle(center, inner_radius)))
             cv2.fillPoly(layer, contours, ink, cv2.LINE_AA, _SHIFT)
 
     def _draw_capsules(
@@ -150,7 +150,7 @@ class OpenCVDrawer(Drawer):
         fixed_starts: list[list[int]] = self._fixed(starts).tolist()
         fixed_ends: list[list[int]] = self._fixed(ends).tolist()
         half_widths: Float64Array = np.maximum(thicknesses / 2.0 - _FILL_OVERREACH, 0.0)
-        outlines: Int32Array = self._fixed(StrokeOutline.capsules(starts, ends, half_widths))
+        outlines: Int32Array = self._fixed(StrokeOutlineBuilder.capsules(starts, ends, half_widths))
         for index, ink in enumerate(inks):
             if is_thin[index]:
                 start: list[int] = fixed_starts[index]

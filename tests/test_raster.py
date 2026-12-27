@@ -2,14 +2,14 @@ import numpy as np
 import pytest
 
 from image_drawing import StrokeAlignment
-from image_drawing.backends.stroke_outline import StrokeOutline
-from image_drawing.layout import BoxOutline
-from image_drawing.raster import AlphaCompositor, PixelGrid, PixelRegion, PixelTransform
+from image_drawing.backends.stroke_outline_builder import StrokeOutlineBuilder
+from image_drawing.layout import BoxOutlineBuilder
+from image_drawing.raster import AlphaCompositor, PixelRegion, PixelRounder, PixelTransform
 
 
-def test_pixel_grid_rounds_halves_up() -> None:
+def test_pixel_rounder_rounds_halves_up() -> None:
     values = np.array([-1.5, -0.5, 0.49, 0.5, 1.5, 2.5])
-    assert PixelGrid.round(values).tolist() == [-1, 0, 0, 1, 2, 3]
+    assert PixelRounder.round(values).tolist() == [-1, 0, 0, 1, 2, 3]
 
 
 def test_pixel_region_bounds_union_and_clip() -> None:
@@ -31,7 +31,7 @@ def test_pixel_transform_keeps_pixel_centers() -> None:
 
 
 def test_box_outline_bands_cover_ring_without_overlap() -> None:
-    rectangles, indices = BoxOutline.bands(
+    rectangles, indices = BoxOutlineBuilder.bands(
         np.array([[10, 10, 20, 15]], dtype=np.int64), np.array([2], dtype=np.int64), StrokeAlignment.INSIDE
     )
     assert indices.tolist() == [0, 0, 0, 0]
@@ -41,7 +41,7 @@ def test_box_outline_bands_cover_ring_without_overlap() -> None:
     assert int(covered.max()) == 1
     assert int(covered.sum()) == 11 * 6 - 7 * 2
     with pytest.raises(ValueError, match="thickness"):
-        BoxOutline.bands(np.zeros((1, 4), dtype=np.int64), np.array([0], dtype=np.int64), StrokeAlignment.CENTER)
+        BoxOutlineBuilder.bands(np.zeros((1, 4), dtype=np.int64), np.array([0], dtype=np.int64), StrokeAlignment.CENTER)
 
 
 def test_alpha_compositor_clips_masks_at_borders() -> None:
@@ -53,7 +53,7 @@ def test_alpha_compositor_clips_masks_at_borders() -> None:
 
 
 def test_capsule_outline_is_closed_around_segment() -> None:
-    outline = StrokeOutline.capsules(np.array([[0.0, 0.0]]), np.array([[10.0, 0.0]]), np.array([2.0]))
+    outline = StrokeOutlineBuilder.capsules(np.array([[0.0, 0.0]]), np.array([[10.0, 0.0]]), np.array([2.0]))
     assert outline.shape[0] == 1
     np.testing.assert_allclose(outline[0, :, 0].min(), -2.0)
     np.testing.assert_allclose(outline[0, :, 0].max(), 12.0)

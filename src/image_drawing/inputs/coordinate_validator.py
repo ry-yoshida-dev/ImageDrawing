@@ -3,7 +3,7 @@ import numpy.typing as npt
 from array_type import BoolArray, Float64Array, Int64Array
 
 
-class CoordinateInput:
+class CoordinateValidator:
     """
     Validation of caller coordinates and per-item sizes.
 
@@ -32,7 +32,7 @@ class CoordinateInput:
         ValueError
             If the shape is not (N, 2) or a coordinate is infinite.
         """
-        return CoordinateInput.rows(values, 2, name)
+        return CoordinateValidator.rows(values, 2, name)
 
     @staticmethod
     def rows(values: npt.ArrayLike, width: int, name: str) -> Float64Array:

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from array_type import Float64Array, Int64Array, UInt8Array
-from color import ReadableTextColor
+from color import TextColorChooser
 from color.container import Hex
 from conftest import blank
 
@@ -10,9 +10,9 @@ from image_drawing import (
     Canvas,
     ChannelOrder,
     Drawer,
-    LabelLayout,
     LabelOverlapAvoidance,
     LabelPlacement,
+    LabelPlacer,
     LabelPlateStyle,
     LabelPosition,
     LabelPositionRanks,
@@ -43,7 +43,7 @@ def _place(
     obstacles: Int64Array | None = None,
 ) -> Int64Array:
     placement = BoxLabelPlacement(avoidance=avoidance)
-    return LabelLayout.box_plates(sizes, boxes, placement, 640, 480, priorities=priorities, obstacles=obstacles)
+    return LabelPlacer.box_plates(sizes, boxes, placement, 640, 480, priorities=priorities, obstacles=obstacles)
 
 
 def test_positions_sit_on_the_box_edges() -> None:
@@ -53,7 +53,7 @@ def test_positions_sit_on_the_box_edges() -> None:
     def plate(position: LabelPosition, margin: int = 0) -> list[int]:
         only = LabelPositionRanks(**{other.value: 1 if other is position else None for other in LabelPosition})
         placement = BoxLabelPlacement(ranks=only, avoidance=LabelOverlapAvoidance.NONE, margin=margin)
-        return [int(value) for value in LabelLayout.box_plates(sizes, boxes, placement, 100, 100)[0]]
+        return [int(value) for value in LabelPlacer.box_plates(sizes, boxes, placement, 100, 100)[0]]
 
     assert plate(LabelPosition.ABOVE_LEFT) == [20, 25, 29, 30]
     assert plate(LabelPosition.ABOVE_LEFT, margin=1) == [21, 24, 30, 29]
@@ -126,9 +126,9 @@ def test_point_labels_flip_across_the_anchor_to_avoid_each_other() -> None:
     sizes: Int64Array = np.array([[20, 10], [20, 10]])
     anchors: Float64Array = np.array([[50.0, 50.0], [52.0, 52.0]])
     placement = LabelPlacement(avoidance=LabelOverlapAvoidance.GREEDY)
-    plates = LabelLayout.plates(sizes, anchors, placement, 200, 200)
+    plates = LabelPlacer.plates(sizes, anchors, placement, 200, 200)
     assert plates.tolist() == [[50, 41, 69, 50], [52, 52, 71, 61]]
-    unchanged = LabelLayout.plates(sizes, anchors, LabelPlacement(), 200, 200)
+    unchanged = LabelPlacer.plates(sizes, anchors, LabelPlacement(), 200, 200)
     assert _overlap(unchanged) > 0
 
 
@@ -174,7 +174,7 @@ def test_box_labels_skip_empty_texts_and_validate_inputs(drawer: Drawer) -> None
 
 
 def test_contrast_text_color_follows_each_plate(drawer: Drawer) -> None:
-    style = LabelStyle(contrast_text_color=ReadableTextColor())
+    style = LabelStyle(contrast_text_color=TextColorChooser())
     plates: UInt8Array = np.array([[255, 220, 0], [20, 40, 200]], dtype=np.uint8)
     for channel_order in ChannelOrder:
         canvas = Canvas.open(blank(60, 120), channel_order=channel_order, drawer=drawer)

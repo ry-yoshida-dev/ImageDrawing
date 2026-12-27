@@ -4,7 +4,7 @@ from color.container import Hex
 from conftest import blank
 
 from image_drawing import BoxShape, BoxStyle, Canvas, ChannelOrder, Drawer, StrokeAlignment
-from image_drawing.layout import BoxOutline
+from image_drawing.layout import BoxOutlineBuilder
 
 RED = Hex(value="#ff0000")
 
@@ -95,7 +95,7 @@ def test_corner_brackets_cover_only_the_corners(drawer: Drawer) -> None:
 
 def test_corner_brackets_of_small_boxes_stay_inside_the_outline() -> None:
     boxes = np.array([[0, 0, 2, 2], [10, 10, 30, 11]], dtype=np.int64)
-    rectangles, indices = BoxOutline.bands(
+    rectangles, indices = BoxOutlineBuilder.bands(
         boxes, np.array([2, 3], dtype=np.int64), StrokeAlignment.INSIDE, BoxShape.CORNERS, 0.5
     )
     assert set(indices.tolist()) == {0, 1}

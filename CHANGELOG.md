@@ -5,6 +5,24 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** classes named like the data they compute are named after what they do, and their modules with them.
+  Behavior is unchanged. `LabelStyle.contrast_text_color` takes `color.TextColorChooser`, the new name of
+  `color.ReadableTextColor`; its YAML key is unchanged.
+
+  | Before | After |
+  |---|---|
+  | `LabelLayout` | `LabelPlacer` |
+  | `layout.BoxOutline` | `layout.BoxOutlineBuilder` |
+  | `inputs.ColorInput` | `inputs.ColorArrayConverter` |
+  | `inputs.CoordinateInput` | `inputs.CoordinateValidator` |
+  | `raster.PixelGrid` | `raster.PixelRounder` |
+  | `raster.MaskContours` | `raster.MaskContourExtractor` |
+  | `backends.stroke_outline.StrokeOutline` | `backends.stroke_outline_builder.StrokeOutlineBuilder` |
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

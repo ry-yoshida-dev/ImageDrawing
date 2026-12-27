@@ -1,4 +1,4 @@
-from .color_input import ColorInput
-from .coordinate_input import CoordinateInput
+from .color_array_converter import ColorArrayConverter
+from .coordinate_validator import CoordinateValidator
 
-__all__ = ["ColorInput", "CoordinateInput"]
+__all__ = ["ColorArrayConverter", "CoordinateValidator"]

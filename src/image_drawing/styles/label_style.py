@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from color import ReadableTextColor
+from color import TextColorChooser
 
 from ..text import FreeTypeTextRasterizer
 from .box_label_placement import BoxLabelPlacement
@@ -26,7 +26,7 @@ class LabelStyle:
         Position of the plate relative to its anchor point, for ``Canvas.draw_labels``.
     box_placement : BoxLabelPlacement
         Positions of the plate around its box and overlap avoidance, for ``Canvas.draw_box_labels``.
-    contrast_text_color : color.ReadableTextColor | None
+    contrast_text_color : color.TextColorChooser | None
         Chooser of a dark or light text color per plate color by contrast, used instead of ``text.color`` for
         labels without a text color of their own, or None to use ``text.color``.
     """
@@ -36,4 +36,4 @@ class LabelStyle:
     plate: LabelPlateStyle = LabelPlateStyle()
     placement: LabelPlacement = LabelPlacement()
     box_placement: BoxLabelPlacement = BoxLabelPlacement()
-    contrast_text_color: ReadableTextColor | None = None
+    contrast_text_color: TextColorChooser | None = None
