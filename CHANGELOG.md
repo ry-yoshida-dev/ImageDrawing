@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 ### Changed
 
 - **Breaking:** classes named like the data they compute are named after what they do, and their modules with them.
