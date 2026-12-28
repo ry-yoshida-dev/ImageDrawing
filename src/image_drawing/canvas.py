@@ -13,16 +13,16 @@ from .backends import Drawer, PillowDrawer
 from .images import ArrayImageAdapter, ChannelOrder, ImageAdapter, PILImageAdapter
 from .inputs import ColorArrayConverter, CoordinateValidator
 from .layout import BoxOutlineBuilder, LabelPlacer
-from .primitives import (
-    DiscPrimitive,
-    PolygonPrimitive,
-    PolylinePrimitive,
-    Primitive,
-    RectanglePrimitive,
-    RingPrimitive,
-    SegmentPrimitive,
-)
 from .raster import AlphaCompositor, MaskContourExtractor, PixelRounder
+from .shapes import (
+    DiscBatch,
+    PolygonBatch,
+    PolylineBatch,
+    RectangleBatch,
+    RingBatch,
+    SegmentBatch,
+    ShapeBatch,
+)
 from .styles import BoxStyle, LabelStyle, LineStyle, MaskStyle, PointStyle, PolygonStyle
 from .text import TextBitmap
 from .types import Colors
@@ -212,12 +212,12 @@ class Canvas[ImageT]:
         is_kept: BoolArray = CoordinateValidator.is_complete(centers)
         centers, item_colors, item_radii = centers[is_kept], item_colors[is_kept], item_radii[is_kept]
         kept_count: int = len(centers)
-        primitives: list[Primitive] = []
+        batches: list[ShapeBatch] = []
         if style.is_filled:
-            primitives.append(DiscPrimitive(centers=centers, radii=item_radii, colors=item_colors))
+            batches.append(DiscBatch(centers=centers, radii=item_radii, colors=item_colors))
         else:
-            primitives.append(
-                RingPrimitive(
+            batches.append(
+                RingBatch(
                     centers=centers,
                     radii=item_radii,
                     thicknesses=np.full(kept_count, style.thickness, dtype=np.int64),
@@ -226,8 +226,8 @@ class Canvas[ImageT]:
             )
         if style.border_thickness > 0:
             # The border's outer edge meets the marker's outer edge, half a pixel beyond its radius.
-            primitives.append(
-                RingPrimitive(
+            batches.append(
+                RingBatch(
                     centers=centers,
                     radii=np.maximum(item_radii + 0.5 - style.border_thickness / 2.0, 0.0),
                     thicknesses=np.full(kept_count, style.border_thickness, dtype=np.int64),
@@ -236,7 +236,7 @@ class Canvas[ImageT]:
                     ),
                 )
             )
-        self._drawer.draw(self._buffer, primitives, style.opacity)
+        self._drawer.draw(self._buffer, batches, style.opacity)
         return self
 
     def draw_segments(
@@ -285,13 +285,13 @@ class Canvas[ImageT]:
         item_colors: UInt8Array = ColorArrayConverter.per_item(colors, style.color, count, self._channel_order)
         item_thicknesses: Int64Array = CoordinateValidator.thicknesses(thicknesses, style.thickness, count)
         is_kept: BoolArray = CoordinateValidator.is_complete(start_points, end_points)
-        primitive: SegmentPrimitive = SegmentPrimitive(
+        batch: SegmentBatch = SegmentBatch(
             starts=start_points[is_kept],
             ends=end_points[is_kept],
             thicknesses=item_thicknesses[is_kept],
             colors=item_colors[is_kept],
         )
-        self._drawer.draw(self._buffer, [primitive], style.opacity)
+        self._drawer.draw(self._buffer, [batch], style.opacity)
         return self
 
     def draw_polylines(
@@ -342,13 +342,13 @@ class Canvas[ImageT]:
             polyline[CoordinateValidator.is_complete(polyline)] for polyline in vertices
         ]
         is_kept: BoolArray = np.array([len(polyline) > 0 for polyline in kept_vertices], dtype=np.bool_).reshape(-1)
-        primitive: PolylinePrimitive = PolylinePrimitive(
+        batch: PolylineBatch = PolylineBatch(
             vertices=tuple(polyline for polyline in kept_vertices if len(polyline) > 0),
             thicknesses=item_thicknesses[is_kept],
             colors=item_colors[is_kept],
             is_closed=is_closed,
         )
-        self._drawer.draw(self._buffer, [primitive], style.opacity)
+        self._drawer.draw(self._buffer, [batch], style.opacity)
         return self
 
     def draw_boxes(
@@ -423,7 +423,7 @@ class Canvas[ImageT]:
             if style.fill_opacity * weight > 0.0:
                 self._drawer.draw(
                     self._buffer,
-                    [RectanglePrimitive(rectangles=pixels[run], colors=fill_colors[run])],
+                    [RectangleBatch(rectangles=pixels[run], colors=fill_colors[run])],
                     style.fill_opacity * weight,
                 )
             is_outlined: BoolArray = item_thicknesses[run] > 0
@@ -438,7 +438,7 @@ class Canvas[ImageT]:
                 outlined_colors: UInt8Array = item_colors[run][is_outlined]
                 self._drawer.draw(
                     self._buffer,
-                    [RectanglePrimitive(rectangles=bands, colors=outlined_colors[box_indices])],
+                    [RectangleBatch(rectangles=bands, colors=outlined_colors[box_indices])],
                     style.opacity * weight,
                 )
         return self
@@ -500,9 +500,9 @@ class Canvas[ImageT]:
                 if style.is_filled_with_outline_color
                 else np.tile(ColorArrayConverter.single(style.fill_color, self._channel_order), (len(shapes), 1))
             )
-            self._drawer.draw(self._buffer, [PolygonPrimitive(vertices=shapes, colors=fill_colors)], style.fill_opacity)
+            self._drawer.draw(self._buffer, [PolygonBatch(vertices=shapes, colors=fill_colors)], style.fill_opacity)
         if style.thickness > 0:
-            outline: PolylinePrimitive = PolylinePrimitive(
+            outline: PolylineBatch = PolylineBatch(
                 vertices=shapes,
                 thicknesses=np.full(len(shapes), style.thickness, dtype=np.int64),
                 colors=kept_colors,
@@ -570,7 +570,7 @@ class Canvas[ImageT]:
                 mask_contours: list[Float64Array] = MaskContourExtractor.polylines(stacked[index])
                 contours.extend(mask_contours)
                 contour_colors.extend([item_colors[index]] * len(mask_contours))
-            outline: PolylinePrimitive = PolylinePrimitive(
+            outline: PolylineBatch = PolylineBatch(
                 vertices=tuple(contours),
                 thicknesses=np.full(len(contours), style.outline_thickness, dtype=np.int64),
                 colors=np.array(contour_colors, dtype=np.uint8).reshape(-1, 3),
@@ -847,7 +847,7 @@ class Canvas[ImageT]:
         outline_color: UInt8Array = ColorArrayConverter.single(style.text.outline_color, self._channel_order)
         if style.plate.opacity > 0.0:
             self._drawer.draw(
-                self._buffer, [RectanglePrimitive(rectangles=plates, colors=plate_colors)], style.plate.opacity
+                self._buffer, [RectangleBatch(rectangles=plates, colors=plate_colors)], style.plate.opacity
             )
         origins: Int64Array = (plates[:, :2] + paddings).astype(np.int64)
         for (x, y), bitmap, text_color in zip(origins.tolist(), bitmaps, text_colors, strict=True):

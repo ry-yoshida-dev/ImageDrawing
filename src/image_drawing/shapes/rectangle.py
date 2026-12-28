@@ -7,7 +7,7 @@ from ..raster import PixelRegion
 
 
 @dataclass(frozen=True, eq=False)
-class RectanglePrimitive:
+class RectangleBatch:
     """
     Filled axis-aligned rectangles given by inclusive pixel bounds, drawn identically by every backend.
 

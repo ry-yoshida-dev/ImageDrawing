@@ -6,16 +6,16 @@ import numpy as np
 from array_type import Float32Array, Float64Array, Int64Array, UInt8Array
 from PIL import Image, ImageDraw
 
-from ...primitives import (
-    DiscPrimitive,
-    PolygonPrimitive,
-    PolylinePrimitive,
-    Primitive,
-    RectanglePrimitive,
-    RingPrimitive,
-    SegmentPrimitive,
-)
 from ...raster import AlphaCompositor, PixelRegion, PixelRounder, PixelTransform, TileGrid
+from ...shapes import (
+    DiscBatch,
+    PolygonBatch,
+    PolylineBatch,
+    RectangleBatch,
+    RingBatch,
+    SegmentBatch,
+    ShapeBatch,
+)
 from ..drawer import Drawer
 from ..stroke_outline_builder import StrokeOutlineBuilder
 
@@ -63,12 +63,12 @@ class PillowDrawer(Drawer):
             raise ValueError(f"supersampling must be in [1, 16]. got {self.supersampling}")
 
     @override
-    def _draw(self, target: UInt8Array, primitives: Sequence[Primitive], region: PixelRegion, opacity: float) -> None:
+    def _draw(self, target: UInt8Array, batches: Sequence[ShapeBatch], region: PixelRegion, opacity: float) -> None:
         # Rectangles cover whole pixels, so supersampling them would only cost time.
-        is_pixel_exact: bool = all(isinstance(primitive, RectanglePrimitive) for primitive in primitives)
+        is_pixel_exact: bool = all(isinstance(batch, RectangleBatch) for batch in batches)
         scale: int = 1 if is_pixel_exact else self.supersampling
-        primitive_regions: list[PixelRegion | None] = [primitive.region() for primitive in primitives]
-        item_regions: Int64Array = np.concatenate([primitive.item_regions() for primitive in primitives])
+        batch_regions: list[PixelRegion | None] = [batch.region() for batch in batches]
+        item_regions: Int64Array = np.concatenate([batch.item_regions() for batch in batches])
         for y_start in range(region.y_start, region.y_stop, _TILE_SIZE):
             for x_start in range(region.x_start, region.x_stop, _TILE_SIZE):
                 tile: PixelRegion = PixelRegion(
@@ -81,10 +81,10 @@ class PillowDrawer(Drawer):
                 grid: TileGrid = TileGrid(width=tile.width, height=tile.height, tile_size=_BLOCK_SIZE)
                 offset: Int64Array = np.array([tile.x_start, tile.y_start] * 2, dtype=np.int64)
                 blocks: list[PixelRegion] = grid.regions(grid.tiles_of_regions(item_regions - offset))
-                touching: list[Primitive] = [
-                    primitive
-                    for primitive, primitive_region in zip(primitives, primitive_regions, strict=True)
-                    if primitive_region is not None and primitive_region.intersects(tile)
+                touching: list[ShapeBatch] = [
+                    batch
+                    for batch, batch_region in zip(batches, batch_regions, strict=True)
+                    if batch_region is not None and batch_region.intersects(tile)
                 ]
                 if touching and blocks:
                     self._draw_tile(target, touching, tile, blocks, scale, opacity)
@@ -92,7 +92,7 @@ class PillowDrawer(Drawer):
     def _draw_tile(
         self,
         target: UInt8Array,
-        primitives: Sequence[Primitive],
+        batches: Sequence[ShapeBatch],
         tile: PixelRegion,
         blocks: list[PixelRegion],
         scale: int,
@@ -109,22 +109,22 @@ class PillowDrawer(Drawer):
         layer: Image.Image = Image.new("RGBa", (extent.width * scale, extent.height * scale), (0, 0, 0, 0))
         draw: ImageDraw.ImageDraw = ImageDraw.Draw(layer)
         transform: PixelTransform = PixelTransform(offset_x=tile.x_start, offset_y=tile.y_start, scale=scale)
-        for primitive in primitives:
-            match primitive:
-                case DiscPrimitive():
-                    self._draw_discs(draw, primitive, transform, origin)
-                case RingPrimitive():
-                    self._draw_rings(draw, primitive, transform, origin)
-                case SegmentPrimitive():
-                    self._draw_segments(draw, primitive, transform, origin)
-                case PolylinePrimitive():
-                    self._draw_polylines(draw, primitive, transform, origin)
-                case PolygonPrimitive():
-                    self._draw_polygons(draw, primitive, transform, origin)
-                case RectanglePrimitive():
-                    self._draw_rectangles(draw, primitive, transform, origin)
+        for batch in batches:
+            match batch:
+                case DiscBatch():
+                    self._draw_discs(draw, batch, transform, origin)
+                case RingBatch():
+                    self._draw_rings(draw, batch, transform, origin)
+                case SegmentBatch():
+                    self._draw_segments(draw, batch, transform, origin)
+                case PolylineBatch():
+                    self._draw_polylines(draw, batch, transform, origin)
+                case PolygonBatch():
+                    self._draw_polygons(draw, batch, transform, origin)
+                case RectangleBatch():
+                    self._draw_rectangles(draw, batch, transform, origin)
                 case _:
-                    assert_never(primitive)
+                    assert_never(batch)
         tile_target: UInt8Array = target[tile.slices]
         for block in blocks:
             # Blocks start on multiples of the scale, so averaging a block gives the same pixels as averaging all.
@@ -193,23 +193,23 @@ class PillowDrawer(Drawer):
                 draw.polygon([(x, y) for x, y in outlines[index].tolist()], fill=ink)
 
     def _draw_discs(
-        self, draw: ImageDraw.ImageDraw, primitive: DiscPrimitive, transform: PixelTransform, origin: Int64Array
+        self, draw: ImageDraw.ImageDraw, batch: DiscBatch, transform: PixelTransform, origin: Int64Array
     ) -> None:
         scale: int = transform.scale
-        radii: Float64Array = (primitive.radii + 0.5) * scale - 0.5
-        self._fill_discs(draw, transform.points(primitive.centers), radii, self._inks(primitive.colors), origin)
+        radii: Float64Array = (batch.radii + 0.5) * scale - 0.5
+        self._fill_discs(draw, transform.points(batch.centers), radii, self._inks(batch.colors), origin)
 
     def _draw_rings(
-        self, draw: ImageDraw.ImageDraw, primitive: RingPrimitive, transform: PixelTransform, origin: Int64Array
+        self, draw: ImageDraw.ImageDraw, batch: RingBatch, transform: PixelTransform, origin: Int64Array
     ) -> None:
         scale: int = transform.scale
-        centers: Float64Array = transform.points(primitive.centers)
-        outer_radii: Float64Array = (primitive.radii + primitive.thicknesses / 2.0) * scale - 0.5
+        centers: Float64Array = transform.points(batch.centers)
+        outer_radii: Float64Array = (batch.radii + batch.thicknesses / 2.0) * scale - 0.5
         lower: Int64Array = PixelRounder.round(centers - outer_radii[:, np.newaxis]) - origin
         upper: Int64Array = PixelRounder.round(centers + outer_radii[:, np.newaxis]) - origin
-        widths: list[int] = (primitive.thicknesses * scale).tolist()
+        widths: list[int] = (batch.thicknesses * scale).tolist()
         for (x_min, y_min), (x_max, y_max), width, ink in zip(
-            lower.tolist(), upper.tolist(), widths, self._inks(primitive.colors), strict=True
+            lower.tolist(), upper.tolist(), widths, self._inks(batch.colors), strict=True
         ):
             if x_max - x_min < 2 or y_max - y_min < 2:
                 draw.rectangle((x_min, y_min, x_max, y_max), fill=ink)
@@ -217,35 +217,35 @@ class PillowDrawer(Drawer):
                 draw.ellipse((x_min, y_min, x_max, y_max), outline=ink, width=width)
 
     def _draw_segments(
-        self, draw: ImageDraw.ImageDraw, primitive: SegmentPrimitive, transform: PixelTransform, origin: Int64Array
+        self, draw: ImageDraw.ImageDraw, batch: SegmentBatch, transform: PixelTransform, origin: Int64Array
     ) -> None:
         self._fill_capsules(
             draw,
-            transform.points(primitive.starts),
-            transform.points(primitive.ends),
-            primitive.thicknesses * transform.scale,
-            self._inks(primitive.colors),
+            transform.points(batch.starts),
+            transform.points(batch.ends),
+            batch.thicknesses * transform.scale,
+            self._inks(batch.colors),
             origin,
         )
 
     def _draw_polylines(
-        self, draw: ImageDraw.ImageDraw, primitive: PolylinePrimitive, transform: PixelTransform, origin: Int64Array
+        self, draw: ImageDraw.ImageDraw, batch: PolylineBatch, transform: PixelTransform, origin: Int64Array
     ) -> None:
-        starts, ends, polyline_indices = primitive.segments()
+        starts, ends, polyline_indices = batch.segments()
         self._fill_capsules(
             draw,
             transform.points(starts),
             transform.points(ends),
-            primitive.thicknesses[polyline_indices] * transform.scale,
-            self._inks(primitive.colors[polyline_indices]),
+            batch.thicknesses[polyline_indices] * transform.scale,
+            self._inks(batch.colors[polyline_indices]),
             origin,
         )
 
     def _draw_polygons(
-        self, draw: ImageDraw.ImageDraw, primitive: PolygonPrimitive, transform: PixelTransform, origin: Int64Array
+        self, draw: ImageDraw.ImageDraw, batch: PolygonBatch, transform: PixelTransform, origin: Int64Array
     ) -> None:
         scale: int = transform.scale
-        for vertices, ink in zip(primitive.vertices, self._inks(primitive.colors), strict=True):
+        for vertices, ink in zip(batch.vertices, self._inks(batch.colors), strict=True):
             points: Float64Array = transform.points(vertices)
             draw.polygon([(x, y) for x, y in (PixelRounder.round(points) - origin).tolist()], fill=ink)
             # A one-pixel stroke along the edges reaches the half pixel beyond them that the boundary pixels cover.
@@ -259,8 +259,8 @@ class PillowDrawer(Drawer):
             )
 
     def _draw_rectangles(
-        self, draw: ImageDraw.ImageDraw, primitive: RectanglePrimitive, transform: PixelTransform, origin: Int64Array
+        self, draw: ImageDraw.ImageDraw, batch: RectangleBatch, transform: PixelTransform, origin: Int64Array
     ) -> None:
-        rectangles: Int64Array = transform.rectangles(primitive.rectangles) - np.concatenate([origin, origin])
-        for (x_min, y_min, x_max, y_max), ink in zip(rectangles.tolist(), self._inks(primitive.colors), strict=True):
+        rectangles: Int64Array = transform.rectangles(batch.rectangles) - np.concatenate([origin, origin])
+        for (x_min, y_min, x_max, y_max), ink in zip(rectangles.tolist(), self._inks(batch.colors), strict=True):
             draw.rectangle((x_min, y_min, x_max, y_max), fill=ink)

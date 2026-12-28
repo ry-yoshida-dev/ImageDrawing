@@ -18,7 +18,7 @@ from image_drawing import (
     PointStyle,
     PolygonStyle,
 )
-from image_drawing.primitives import DiscPrimitive, RectanglePrimitive
+from image_drawing.shapes import DiscBatch, RectangleBatch
 
 NAN = float("nan")
 WHITE = Hex(value="#ffffff")
@@ -167,21 +167,19 @@ def test_per_item_radii_and_thicknesses(drawer: Drawer) -> None:
 
 def test_drawer_rejects_invalid_targets() -> None:
     drawer = PillowDrawer()
-    primitive = RectanglePrimitive(
-        rectangles=np.array([[0, 0, 1, 1]], dtype=np.int64), colors=np.zeros((1, 3), dtype=np.uint8)
-    )
+    batch = RectangleBatch(rectangles=np.array([[0, 0, 1, 1]], dtype=np.int64), colors=np.zeros((1, 3), dtype=np.uint8))
     with pytest.raises(TypeError):
-        drawer.draw(np.zeros((4, 4, 3), dtype=np.float64), [primitive])  # pyright: ignore[reportArgumentType]
+        drawer.draw(np.zeros((4, 4, 3), dtype=np.float64), [batch])  # pyright: ignore[reportArgumentType]
     with pytest.raises(ValueError, match="shape"):
-        drawer.draw(np.zeros((4, 4), dtype=np.uint8), [primitive])
+        drawer.draw(np.zeros((4, 4), dtype=np.uint8), [batch])
     with pytest.raises(ValueError, match="C-contiguous"):
-        drawer.draw(np.zeros((4, 8, 3), dtype=np.uint8)[:, ::2], [primitive])
+        drawer.draw(np.zeros((4, 8, 3), dtype=np.uint8)[:, ::2], [batch])
     with pytest.raises(ValueError, match="opacity"):
-        drawer.draw(blank(4, 4), [primitive], opacity=1.5)
+        drawer.draw(blank(4, 4), [batch], opacity=1.5)
 
 
-def test_primitives_check_shapes() -> None:
+def test_shape_batches_check_shapes() -> None:
     with pytest.raises(ValueError, match="shapes"):
-        DiscPrimitive(centers=np.zeros((2, 2)), radii=np.zeros(1), colors=np.zeros((2, 3), dtype=np.uint8))
+        DiscBatch(centers=np.zeros((2, 2)), radii=np.zeros(1), colors=np.zeros((2, 3), dtype=np.uint8))
     with pytest.raises(ValueError, match="x_min <= x_max"):
-        RectanglePrimitive(rectangles=np.array([[5, 0, 1, 1]], dtype=np.int64), colors=np.zeros((1, 3), dtype=np.uint8))
+        RectangleBatch(rectangles=np.array([[5, 0, 1, 1]], dtype=np.int64), colors=np.zeros((1, 3), dtype=np.uint8))

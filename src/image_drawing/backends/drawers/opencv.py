@@ -6,16 +6,16 @@ import cv2
 import numpy as np
 from array_type import Float64Array, Int32Array, Int64Array, UInt8Array
 
-from ...primitives import (
-    DiscPrimitive,
-    PolygonPrimitive,
-    PolylinePrimitive,
-    Primitive,
-    RectanglePrimitive,
-    RingPrimitive,
-    SegmentPrimitive,
-)
 from ...raster import AlphaCompositor, PixelRegion, PixelRounder, PixelTransform, TileGrid
+from ...shapes import (
+    DiscBatch,
+    PolygonBatch,
+    PolylineBatch,
+    RectangleBatch,
+    RingBatch,
+    SegmentBatch,
+    ShapeBatch,
+)
 from ..drawer import Drawer
 from ..stroke_outline_builder import StrokeOutlineBuilder
 
@@ -54,40 +54,40 @@ class OpenCVDrawer(Drawer):
     """
 
     @override
-    def _draw(self, target: UInt8Array, primitives: Sequence[Primitive], region: PixelRegion, opacity: float) -> None:
+    def _draw(self, target: UInt8Array, batches: Sequence[ShapeBatch], region: PixelRegion, opacity: float) -> None:
         if opacity == 1.0:
-            self._draw_layer(target, primitives, PixelTransform(offset_x=0, offset_y=0))
+            self._draw_layer(target, batches, PixelTransform(offset_x=0, offset_y=0))
             return
         # Only the blocks the shapes touch are copied and mixed back; drawing never reaches the other blocks.
         grid: TileGrid = TileGrid(width=region.width, height=region.height, tile_size=_BLOCK_SIZE)
         offset: Int64Array = np.array([region.x_start, region.y_start] * 2, dtype=np.int64)
-        item_regions: Int64Array = np.concatenate([primitive.item_regions() for primitive in primitives]) - offset
+        item_regions: Int64Array = np.concatenate([batch.item_regions() for batch in batches]) - offset
         blocks: list[PixelRegion] = grid.regions(grid.tiles_of_regions(item_regions))
         view: UInt8Array = target[region.slices]
         layer: UInt8Array = np.empty((region.height, region.width, 3), dtype=np.uint8)
         for block in blocks:
             layer[block.slices] = view[block.slices]
-        self._draw_layer(layer, primitives, PixelTransform(offset_x=region.x_start, offset_y=region.y_start))
+        self._draw_layer(layer, batches, PixelTransform(offset_x=region.x_start, offset_y=region.y_start))
         for block in blocks:
             AlphaCompositor.blend(view[block.slices], layer[block.slices], opacity)
 
-    def _draw_layer(self, layer: UInt8Array, primitives: Sequence[Primitive], transform: PixelTransform) -> None:
-        for primitive in primitives:
-            match primitive:
-                case DiscPrimitive():
-                    self._draw_discs(layer, primitive, transform)
-                case RingPrimitive():
-                    self._draw_rings(layer, primitive, transform)
-                case SegmentPrimitive():
-                    self._draw_segments(layer, primitive, transform)
-                case PolylinePrimitive():
-                    self._draw_polylines(layer, primitive, transform)
-                case PolygonPrimitive():
-                    self._draw_polygons(layer, primitive, transform)
-                case RectanglePrimitive():
-                    self._draw_rectangles(layer, primitive, transform)
+    def _draw_layer(self, layer: UInt8Array, batches: Sequence[ShapeBatch], transform: PixelTransform) -> None:
+        for batch in batches:
+            match batch:
+                case DiscBatch():
+                    self._draw_discs(layer, batch, transform)
+                case RingBatch():
+                    self._draw_rings(layer, batch, transform)
+                case SegmentBatch():
+                    self._draw_segments(layer, batch, transform)
+                case PolylineBatch():
+                    self._draw_polylines(layer, batch, transform)
+                case PolygonBatch():
+                    self._draw_polygons(layer, batch, transform)
+                case RectangleBatch():
+                    self._draw_rectangles(layer, batch, transform)
                 case _:
-                    assert_never(primitive)
+                    assert_never(batch)
 
     @staticmethod
     def _inks(colors: UInt8Array) -> list[_Ink]:
@@ -97,17 +97,15 @@ class OpenCVDrawer(Drawer):
     def _fixed(points: Float64Array) -> Int32Array:
         return PixelRounder.round(points * (1 << _SHIFT)).astype(np.int32)
 
-    def _draw_discs(self, layer: UInt8Array, primitive: DiscPrimitive, transform: PixelTransform) -> None:
-        centers: Float64Array = transform.points(primitive.centers)
+    def _draw_discs(self, layer: UInt8Array, batch: DiscBatch, transform: PixelTransform) -> None:
+        centers: Float64Array = transform.points(batch.centers)
         fixed_centers: list[list[int]] = self._fixed(centers).tolist()
-        fixed_radii: list[int] = self._fixed(primitive.radii).tolist()
+        fixed_radii: list[int] = self._fixed(batch.radii).tolist()
         # Below one pixel OpenCV's circles nearly vanish, so small discs are filled as polygons; the floor keeps a
         # radius-0 disc at about one pixel of coverage.
-        polygon_radii: list[float] = np.maximum(
-            primitive.radii + 0.5 - _FILL_OVERREACH, _MINIMUM_POLYGON_RADIUS
-        ).tolist()
-        is_small: list[bool] = (primitive.radii < 1.0).tolist()
-        for index, ink in enumerate(self._inks(primitive.colors)):
+        polygon_radii: list[float] = np.maximum(batch.radii + 0.5 - _FILL_OVERREACH, _MINIMUM_POLYGON_RADIUS).tolist()
+        is_small: list[bool] = (batch.radii < 1.0).tolist()
+        for index, ink in enumerate(self._inks(batch.colors)):
             if is_small[index]:
                 outline: Int32Array = self._fixed(StrokeOutlineBuilder.circle(centers[index], polygon_radii[index]))
                 cv2.fillConvexPoly(layer, outline, ink, cv2.LINE_AA, _SHIFT)
@@ -115,13 +113,13 @@ class OpenCVDrawer(Drawer):
                 x, y = fixed_centers[index]
                 cv2.circle(layer, (x, y), fixed_radii[index], ink, cv2.FILLED, cv2.LINE_AA, _SHIFT)
 
-    def _draw_rings(self, layer: UInt8Array, primitive: RingPrimitive, transform: PixelTransform) -> None:
-        centers: Float64Array = transform.points(primitive.centers)
+    def _draw_rings(self, layer: UInt8Array, batch: RingBatch, transform: PixelTransform) -> None:
+        centers: Float64Array = transform.points(batch.centers)
         for center, radius, thickness, ink in zip(
             centers,
-            primitive.radii.tolist(),
-            primitive.thicknesses.tolist(),
-            self._inks(primitive.colors),
+            batch.radii.tolist(),
+            batch.thicknesses.tolist(),
+            self._inks(batch.colors),
             strict=True,
         ):
             if thickness == 1:
@@ -159,34 +157,34 @@ class OpenCVDrawer(Drawer):
             else:
                 cv2.fillConvexPoly(layer, outlines[index], ink, cv2.LINE_AA, _SHIFT)
 
-    def _draw_segments(self, layer: UInt8Array, primitive: SegmentPrimitive, transform: PixelTransform) -> None:
+    def _draw_segments(self, layer: UInt8Array, batch: SegmentBatch, transform: PixelTransform) -> None:
         self._draw_capsules(
             layer,
-            transform.points(primitive.starts),
-            transform.points(primitive.ends),
-            primitive.thicknesses,
-            self._inks(primitive.colors),
+            transform.points(batch.starts),
+            transform.points(batch.ends),
+            batch.thicknesses,
+            self._inks(batch.colors),
         )
 
-    def _draw_polylines(self, layer: UInt8Array, primitive: PolylinePrimitive, transform: PixelTransform) -> None:
-        starts, ends, polyline_indices = primitive.segments()
+    def _draw_polylines(self, layer: UInt8Array, batch: PolylineBatch, transform: PixelTransform) -> None:
+        starts, ends, polyline_indices = batch.segments()
         self._draw_capsules(
             layer,
             transform.points(starts),
             transform.points(ends),
-            primitive.thicknesses[polyline_indices],
-            self._inks(primitive.colors[polyline_indices]),
+            batch.thicknesses[polyline_indices],
+            self._inks(batch.colors[polyline_indices]),
         )
 
-    def _draw_polygons(self, layer: UInt8Array, primitive: PolygonPrimitive, transform: PixelTransform) -> None:
-        for vertices, ink in zip(primitive.vertices, self._inks(primitive.colors), strict=True):
+    def _draw_polygons(self, layer: UInt8Array, batch: PolygonBatch, transform: PixelTransform) -> None:
+        for vertices, ink in zip(batch.vertices, self._inks(batch.colors), strict=True):
             cv2.fillPoly(layer, [self._fixed(transform.points(vertices))], ink, cv2.LINE_AA, _SHIFT)
 
-    def _draw_rectangles(self, layer: UInt8Array, primitive: RectanglePrimitive, transform: PixelTransform) -> None:
+    def _draw_rectangles(self, layer: UInt8Array, batch: RectangleBatch, transform: PixelTransform) -> None:
         height: int = layer.shape[0]
         width: int = layer.shape[1]
-        rectangles: Int64Array = transform.rectangles(primitive.rectangles)
+        rectangles: Int64Array = transform.rectangles(batch.rectangles)
         # Rectangles are clipped to the layer on both ends, as negative slice bounds would count from the far edge.
         clipped: Int64Array = np.clip(rectangles + np.array([0, 0, 1, 1]), 0, np.array([width, height] * 2))
-        for (x_start, y_start, x_stop, y_stop), color in zip(clipped.tolist(), primitive.colors, strict=True):
+        for (x_start, y_start, x_stop, y_stop), color in zip(clipped.tolist(), batch.colors, strict=True):
             layer[y_start:y_stop, x_start:x_stop] = color

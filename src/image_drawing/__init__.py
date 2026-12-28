@@ -4,6 +4,7 @@ from .drawer_config import DrawerConfig
 from .drawing_backend import DrawingBackend
 from .images import ChannelOrder
 from .layout import LabelPlacer
+from .sizes import ReferenceLength, ScaledLength
 from .styles import (
     BoxLabelPlacement,
     BoxShape,
@@ -54,6 +55,8 @@ __all__ = [
     "PillowDrawer",
     "PointStyle",
     "PolygonStyle",
+    "ReferenceLength",
+    "ScaledLength",
     "StrokeAlignment",
     "TextBitmap",
     "VerticalAlignment",

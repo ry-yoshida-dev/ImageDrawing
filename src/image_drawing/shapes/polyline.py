@@ -7,7 +7,7 @@ from ..raster import PixelRegion
 
 
 @dataclass(frozen=True, eq=False)
-class PolylinePrimitive:
+class PolylineBatch:
     """
     Polylines with round caps and joins; the stroke of width ``thickness`` is centered on the path.
 

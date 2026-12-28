@@ -7,6 +7,18 @@ the API.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- `ScaledLength` and `ReferenceLength`: drawing sizes as ratios of the image or of each box, clamped to a pixel range, so
+  that drawings look alike at every resolution. ObjectDetection and Segmentation had one each.
+
+### Changed
+
+- **Breaking:** `image_drawing.primitives` is now `image_drawing.shapes`, and `Primitive` and `*Primitive` are
+  `ShapeBatch` and `*Batch`: each holds many shapes of one kind.
+
 ## [0.4.0] - 2026-12-28
 
 ### Changed

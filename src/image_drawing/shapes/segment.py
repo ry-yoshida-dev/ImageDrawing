@@ -7,7 +7,7 @@ from ..raster import PixelRegion
 
 
 @dataclass(frozen=True, eq=False)
-class SegmentPrimitive:
+class SegmentBatch:
     """
     Line segments with round caps; the stroke of width ``thickness`` is centered on the segment.
 
