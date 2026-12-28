@@ -2,7 +2,7 @@ import numpy as np
 import numpy.typing as npt
 from array_type import BoolArray, Float64Array, Int64Array
 
-from ..raster import PixelGrid
+from ..raster import PixelRounder
 from ..styles import (
     BoxLabelPlacement,
     HorizontalAlignment,
@@ -13,7 +13,7 @@ from ..styles import (
 from .label_arranger import LabelArranger
 
 
-class LabelLayout:
+class LabelPlacer:
     """
     Positions of label plates around anchor points or boxes, kept inside the image and clear of each other.
 
@@ -65,7 +65,7 @@ class LabelLayout:
         ValueError
             If ``priorities`` or ``obstacles`` has the wrong shape or ``priorities`` is not finite.
         """
-        anchor_pixels: Int64Array = PixelGrid.round(anchors)
+        anchor_pixels: Int64Array = PixelRounder.round(anchors)
         horizontal_side: int = cls._horizontal_side(placement.horizontal)
         vertical_side: int = cls._vertical_side(placement.vertical)
         if placement.avoidance is LabelOverlapAvoidance.NONE:
@@ -130,12 +130,14 @@ class LabelLayout:
         ValueError
             If ``priorities`` or ``obstacles`` has the wrong shape or ``priorities`` is not finite.
         """
-        pixels: Int64Array = PixelGrid.round(boxes)
+        pixels: Int64Array = PixelRounder.round(boxes)
         candidates: list[Int64Array] = []
         for position in placement.ranks.ordered_positions:
             fractions: Float64Array = np.array(position.anchor_fractions, dtype=np.float64)
             corners: Float64Array = pixels.astype(np.float64)
-            anchor_pixels: Int64Array = PixelGrid.round(corners[:, :2] + (corners[:, 2:] - corners[:, :2]) * fractions)
+            anchor_pixels: Int64Array = PixelRounder.round(
+                corners[:, :2] + (corners[:, 2:] - corners[:, :2]) * fractions
+            )
             x_side: int = cls._horizontal_side(position.horizontal)
             y_side: int = cls._vertical_side(position.vertical)
             candidates.append(cls._plates_at(anchor_pixels, sizes, x_side, y_side, placement.margin))

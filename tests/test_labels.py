@@ -20,7 +20,7 @@ from image_drawing import (
     PillowDrawer,
     VerticalAlignment,
 )
-from image_drawing.layout import LabelLayout
+from image_drawing.layout import LabelPlacer
 
 NAN = float("nan")
 RED = Hex(value="#ff0000")
@@ -29,7 +29,7 @@ RED = Hex(value="#ff0000")
 def _plates(anchors: list[list[float]], placement: LabelPlacement, size: tuple[int, int] = (20, 10)) -> list[list[int]]:
     sizes: Int64Array = np.tile(np.array(size, dtype=np.int64), (len(anchors), 1))
     points: Float64Array = np.array(anchors, dtype=np.float64)
-    plates: list[list[int]] = LabelLayout.plates(sizes, points, placement, width=100, height=50).tolist()
+    plates: list[list[int]] = LabelPlacer.plates(sizes, points, placement, width=100, height=50).tolist()
     return plates
 
 

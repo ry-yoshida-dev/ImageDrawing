@@ -1,5 +1,5 @@
-from .box_outline import BoxOutline
+from .box_outline_builder import BoxOutlineBuilder
 from .label_arranger import LabelArranger
-from .label_layout import LabelLayout
+from .label_placer import LabelPlacer
 
-__all__ = ["BoxOutline", "LabelArranger", "LabelLayout"]
+__all__ = ["BoxOutlineBuilder", "LabelArranger", "LabelPlacer"]

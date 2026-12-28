@@ -34,7 +34,7 @@ pip install git+https://github.com/ry-yoshida-dev/ImageDrawing.git
 
 ```python
 import numpy as np
-from color import ReadableTextColor
+from color import TextColorChooser
 from color.container import Hex
 
 from image_drawing import (
@@ -51,7 +51,7 @@ from image_drawing import (
 canvas = Canvas.open(frame, channel_order=ChannelOrder.BGR, drawer=OpenCVDrawer())
 box_style = BoxStyle(alignment=StrokeAlignment.OUTSIDE, fill_opacity=0.15)
 canvas.draw_boxes(boxes_xyxy, box_style, colors=class_colors, thicknesses=line_widths, opacities=scores)
-labels = LabelStyle(contrast_text_color=ReadableTextColor())
+labels = LabelStyle(contrast_text_color=TextColorChooser())
 canvas.draw_box_labels(
     texts,
     box_style.outer_bounds(boxes_xyxy, thicknesses=line_widths),  # plates flush with the outlines

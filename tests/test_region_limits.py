@@ -20,16 +20,16 @@ from image_drawing import (
     PointStyle,
     PolygonStyle,
 )
-from image_drawing.primitives import (
-    DiscPrimitive,
-    PolygonPrimitive,
-    PolylinePrimitive,
-    Primitive,
-    RectanglePrimitive,
-    RingPrimitive,
-    SegmentPrimitive,
-)
 from image_drawing.raster import AlphaCompositor, TileGrid
+from image_drawing.shapes import (
+    DiscBatch,
+    PolygonBatch,
+    PolylineBatch,
+    RectangleBatch,
+    RingBatch,
+    SegmentBatch,
+    ShapeBatch,
+)
 
 type Scene = Callable[[Canvas[UInt8Array]], None]
 
@@ -140,7 +140,7 @@ def test_block_size_never_changes_the_result(
     np.testing.assert_array_equal(actual.render(), expected.render())
 
 
-def _primitives(rng: np.random.Generator) -> list[Primitive]:
+def _batches(rng: np.random.Generator) -> list[ShapeBatch]:
     starts = rng.uniform(-20, 120, (6, 2))
     ends = rng.uniform(-20, 120, (6, 2))
     thicknesses: Int64Array = rng.integers(1, 10, 6)
@@ -148,25 +148,25 @@ def _primitives(rng: np.random.Generator) -> list[Primitive]:
     colors: UInt8Array = np.full((6, 3), 255, dtype=np.uint8)
     corners: Int64Array = np.sort(rng.integers(-20, 120, (3, 2, 2)), axis=1).transpose(0, 2, 1).reshape(3, 4)
     return [
-        SegmentPrimitive(starts=starts, ends=ends, thicknesses=thicknesses, colors=colors),
-        DiscPrimitive(centers=starts, radii=radii, colors=colors),
-        RingPrimitive(centers=ends, radii=radii, thicknesses=thicknesses, colors=colors),
-        PolylinePrimitive(vertices=(starts, ends[:1]), thicknesses=thicknesses[:2], colors=colors[:2], is_closed=True),
-        PolygonPrimitive(vertices=(starts[:4],), colors=colors[:1]),
-        RectanglePrimitive(rectangles=corners[:, [0, 2, 1, 3]], colors=colors[:3]),
+        SegmentBatch(starts=starts, ends=ends, thicknesses=thicknesses, colors=colors),
+        DiscBatch(centers=starts, radii=radii, colors=colors),
+        RingBatch(centers=ends, radii=radii, thicknesses=thicknesses, colors=colors),
+        PolylineBatch(vertices=(starts, ends[:1]), thicknesses=thicknesses[:2], colors=colors[:2], is_closed=True),
+        PolygonBatch(vertices=(starts[:4],), colors=colors[:1]),
+        RectangleBatch(rectangles=corners[:, [0, 2, 1, 3]], colors=colors[:3]),
     ]
 
 
 @pytest.mark.parametrize("seed", range(20))
 def test_shapes_stay_inside_their_item_regions(drawer: Drawer, seed: int) -> None:
     # Translucent calls only copy and mix the blocks these regions reach, so this is what keeps them exact.
-    for primitive in _primitives(np.random.default_rng(seed)):
+    for batch in _batches(np.random.default_rng(seed)):
         target: UInt8Array = np.zeros((100, 100, 3), dtype=np.uint8)
-        drawer.draw(target, [primitive], 1.0)
+        drawer.draw(target, [batch], 1.0)
         is_allowed: BoolArray = np.zeros((100, 100), dtype=np.bool_)
-        for x_start, y_start, x_stop, y_stop in np.clip(primitive.item_regions(), 0, 100).tolist():
+        for x_start, y_start, x_stop, y_stop in np.clip(batch.item_regions(), 0, 100).tolist():
             is_allowed[y_start:y_stop, x_start:x_stop] = True
-        assert not bool((target.any(axis=2) & ~is_allowed).any()), type(primitive).__name__
+        assert not bool((target.any(axis=2) & ~is_allowed).any()), type(batch).__name__
 
 
 def test_translucent_call_across_the_full_width_stays_translucent() -> None:
@@ -184,7 +184,7 @@ def test_rectangles_outside_the_image_draw_nothing(drawer: Drawer) -> None:
     # Rectangles ending more than a pixel before the image once wrapped around to the far edge with OpenCV.
     target: UInt8Array = np.zeros((20, 30, 3), dtype=np.uint8)
     rectangles: Int64Array = np.array([[-8, 2, -3, 9], [4, -9, 12, -2]], dtype=np.int64)
-    drawer.draw(target, [RectanglePrimitive(rectangles=rectangles, colors=np.full((2, 3), 255, dtype=np.uint8))])
+    drawer.draw(target, [RectangleBatch(rectangles=rectangles, colors=np.full((2, 3), 255, dtype=np.uint8))])
     assert int(target.sum()) == 0
     rendered = (
         Canvas.open(np.zeros((20, 30, 3), dtype=np.uint8), channel_order=ChannelOrder.RGB, drawer=drawer)

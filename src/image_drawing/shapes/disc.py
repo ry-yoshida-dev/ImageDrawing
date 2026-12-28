@@ -7,9 +7,9 @@ from ..raster import PixelRegion
 
 
 @dataclass(frozen=True, eq=False)
-class RingPrimitive:
+class DiscBatch:
     """
-    Circle outlines; the stroke of width ``thickness`` is centered on the circle of radius ``radius``.
+    Filled discs; a disc of radius ``r`` covers the pixels whose centers lie within ``r`` of its center.
 
     Attributes
     ----------
@@ -17,8 +17,6 @@ class RingPrimitive:
         Centers in pixel coordinates, shape (N, 2) as (x, y).
     radii : Float64Array
         Non-negative radii in pixels, shape (N,).
-    thicknesses : Int64Array
-        Positive stroke widths in pixels, shape (N,).
     colors : UInt8Array
         Colors in the channel order of the target, shape (N, 3).
 
@@ -30,41 +28,35 @@ class RingPrimitive:
 
     centers: Float64Array
     radii: Float64Array
-    thicknesses: Int64Array
     colors: UInt8Array
 
     def __post_init__(self) -> None:
         count: int = self.centers.shape[0]
-        if (
-            self.centers.shape != (count, 2)
-            or self.radii.shape != (count,)
-            or self.thicknesses.shape != (count,)
-            or self.colors.shape != (count, 3)
-        ):
+        if self.centers.shape != (count, 2) or self.radii.shape != (count,) or self.colors.shape != (count, 3):
             raise ValueError(
-                "centers, radii, thicknesses and colors must have shapes (N, 2), (N,), (N,), (N, 3). got "
-                + f"{self.centers.shape}, {self.radii.shape}, {self.thicknesses.shape}, {self.colors.shape}"
+                f"centers, radii and colors must have shapes (N, 2), (N,), (N, 3). got {self.centers.shape}, "
+                + f"{self.radii.shape}, {self.colors.shape}"
             )
 
     def item_regions(self) -> Int64Array:
         """
-        Pixels each ring may touch, including its anti-aliased fringe.
+        Pixels each disc may touch, including its anti-aliased fringe.
 
         Returns
         -------
         Int64Array
             Regions as (x_start, y_start, x_stop, y_stop) rows, shape (N, 4).
         """
-        reach: Float64Array = (self.radii + self.thicknesses / 2.0)[:, np.newaxis]
+        reach: Float64Array = self.radii[:, np.newaxis] + 0.5
         return PixelRegion.bounds_array(self.centers - reach, self.centers + reach)
 
     def region(self) -> PixelRegion | None:
         """
-        Pixels the rings may touch together.
+        Pixels the discs may touch together.
 
         Returns
         -------
         PixelRegion | None
-            The region enclosing :meth:`item_regions`, or None when there is no ring.
+            The region enclosing :meth:`item_regions`, or None when there is no disc.
         """
         return PixelRegion.enclosing(self.item_regions())

@@ -4,8 +4,8 @@ from collections.abc import Sequence
 import numpy as np
 from array_type import UInt8Array
 
-from ..primitives import Primitive
 from ..raster import PixelRegion
+from ..shapes import ShapeBatch
 
 
 class Drawer(ABC):
@@ -24,16 +24,16 @@ class Drawer(ABC):
     layer is mixed into the target with ``opacity`` once, so overlaps are never blended twice.
     """
 
-    def draw(self, target: UInt8Array, primitives: Sequence[Primitive], opacity: float = 1.0) -> None:
+    def draw(self, target: UInt8Array, batches: Sequence[ShapeBatch], opacity: float = 1.0) -> None:
         """
         Draw batches of shapes, in order, as one layer.
 
         Parameters
         ----------
         target : UInt8Array
-            Writable, C-contiguous image of shape (H, W, 3), updated in place. Colors of the primitives must be in
+            Writable, C-contiguous image of shape (H, W, 3), updated in place. Colors of the batches must be in
             its channel order.
-        primitives : Sequence[Primitive]
+        batches : Sequence[ShapeBatch]
             Shapes to draw; later ones cover earlier ones.
         opacity : float, optional
             Weight of the layer in ``[0, 1]``.
@@ -54,7 +54,7 @@ class Drawer(ABC):
             raise ValueError("target must be writable and C-contiguous.")
         if not 0.0 <= opacity <= 1.0:
             raise ValueError(f"opacity must be in [0, 1]. got {opacity}")
-        regions: list[PixelRegion] = [region for primitive in primitives if (region := primitive.region()) is not None]
+        regions: list[PixelRegion] = [region for batch in batches if (region := batch.region()) is not None]
         if opacity == 0.0 or not regions:
             return
         touched: PixelRegion = regions[0]
@@ -63,10 +63,10 @@ class Drawer(ABC):
         clipped: PixelRegion = touched.clipped(width=target.shape[1], height=target.shape[0])
         if clipped.is_empty:
             return
-        self._draw(target, primitives, clipped, opacity)
+        self._draw(target, batches, clipped, opacity)
 
     @abstractmethod
-    def _draw(self, target: UInt8Array, primitives: Sequence[Primitive], region: PixelRegion, opacity: float) -> None:
+    def _draw(self, target: UInt8Array, batches: Sequence[ShapeBatch], region: PixelRegion, opacity: float) -> None:
         """
         Draw validated, non-empty batches.
 
@@ -74,7 +74,7 @@ class Drawer(ABC):
         ----------
         target : UInt8Array
             Image updated in place, shape (H, W, 3).
-        primitives : Sequence[Primitive]
+        batches : Sequence[ShapeBatch]
             Shapes to draw in order.
         region : PixelRegion
             Non-empty part of ``target`` that the shapes may touch.

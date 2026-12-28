@@ -4,7 +4,7 @@ import numpy as np
 from array_type import Float64Array
 
 
-class StrokeOutline:
+class StrokeOutlineBuilder:
     """
     Polygons enclosing strokes, for backends that fill strokes instead of drawing them with thick lines.
     """

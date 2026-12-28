@@ -5,6 +5,38 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- `ScaledLength` and `ReferenceLength`: drawing sizes as ratios of the image or of each box, clamped to a pixel range, so
+  that drawings look alike at every resolution. ObjectDetection and Segmentation had one each.
+
+### Changed
+
+- **Breaking:** `image_drawing.primitives` is now `image_drawing.shapes`, and `Primitive` and `*Primitive` are
+  `ShapeBatch` and `*Batch`: each holds many shapes of one kind.
+
+## [0.4.0] - 2026-12-28
+
+### Changed
+
+- **Breaking:** classes named like the data they compute are named after what they do, and their modules with them.
+  Behavior is unchanged. `LabelStyle.contrast_text_color` takes `color.TextColorChooser`, the new name of
+  `color.ReadableTextColor`; its YAML key is unchanged.
+
+  | Before | After |
+  |---|---|
+  | `LabelLayout` | `LabelPlacer` |
+  | `layout.BoxOutline` | `layout.BoxOutlineBuilder` |
+  | `inputs.ColorInput` | `inputs.ColorArrayConverter` |
+  | `inputs.CoordinateInput` | `inputs.CoordinateValidator` |
+  | `raster.PixelGrid` | `raster.PixelRounder` |
+  | `raster.MaskContours` | `raster.MaskContourExtractor` |
+  | `backends.stroke_outline.StrokeOutline` | `backends.stroke_outline_builder.StrokeOutlineBuilder` |
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

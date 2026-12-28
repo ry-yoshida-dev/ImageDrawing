@@ -16,9 +16,10 @@ back to the input's kind of image.
 | [backends/](./backends/README.md) | `Drawer` and its Pillow and OpenCV implementations rasterizing shape batches. |
 | [images/](./images/README.md) | `ChannelOrder` and the adapters between caller images and the drawing buffer. |
 | [styles/](./styles/README.md) | Frozen style dataclasses, the enums they use, and the label style config. |
+| [sizes/](./sizes/README.md) | Drawing sizes as ratios of the image or of each box. |
 | [text/](./text/README.md) | Text rasterizer turning labels into coverage masks. |
 | [layout/](./layout/README.md) | Box outline bands and label plate placement with overlap avoidance. |
-| [primitives/](./primitives/README.md) | Validated shape batches a drawer rasterizes. |
+| [shapes/](./shapes/README.md) | Validated shape batches a drawer rasterizes. |
 | [raster/](./raster/README.md) | Pixel rounding, regions, tiles, alpha compositing and mask contours. |
 | [config/](./config/README.md) | YAML presets of every style, the text rasterizer and every backend at their defaults. |
 | [inputs/](./inputs/README.md) | Validation of caller colors, coordinates and per-item sizes. |

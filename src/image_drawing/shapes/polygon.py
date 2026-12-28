@@ -6,7 +6,7 @@ from ..raster import PixelRegion
 
 
 @dataclass(frozen=True, eq=False)
-class PolygonPrimitive:
+class PolygonBatch:
     """
     Filled simple polygons; a polygon covers the pixels whose centers lie inside it or on its boundary.
 

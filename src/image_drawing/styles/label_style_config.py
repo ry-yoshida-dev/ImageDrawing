@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from color import ReadableTextColor
+from color import TextColorChooser
 
 from ..text import FreeTypeTextRasterizer
 from .box_label_placement import BoxLabelPlacement
@@ -32,7 +32,7 @@ class LabelStyleConfig:
         Plate positions around boxes and overlap avoidance, written as a nested section with a rank per position.
     is_text_color_by_contrast : bool
         Whether the text color is chosen per plate by ``contrast_text_color`` instead of ``text.color``.
-    contrast_text_color : color.ReadableTextColor
+    contrast_text_color : color.TextColorChooser
         Dark and light text colors chosen by contrast with each plate, written as a nested section whose colors are
         ``{value: '#rrggbb'}``.
     """
@@ -43,7 +43,7 @@ class LabelStyleConfig:
     placement: LabelPlacement = LabelPlacement()
     box_placement: BoxLabelPlacement = BoxLabelPlacement()
     is_text_color_by_contrast: bool = False
-    contrast_text_color: ReadableTextColor = ReadableTextColor()
+    contrast_text_color: TextColorChooser = TextColorChooser()
 
     def build(self) -> LabelStyle:
         """
